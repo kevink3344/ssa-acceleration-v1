@@ -1,0 +1,61 @@
+import compression from "compression";
+import cors from "cors";
+import express, { type Express, type Response } from "express";
+import helmet from "helmet";
+import { pinoHttp } from "pino-http";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import swaggerUi from "swagger-ui-express";
+import { env } from "./config/env.js";
+import { logger } from "./config/logger.js";
+import { errorHandler, notFoundHandler, requestId } from "./middleware/errors.js";
+import { buildOpenApiDocument } from "./openapi.js";
+import { healthRouter } from "./routes/health.js";
+
+const here = dirname(fileURLToPath(import.meta.url));
+
+export function createApp(): Express {
+  const app = express();
+
+  app.disable("x-powered-by");
+  app.set("trust proxy", 1);
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: false // Swagger UI needs inline scripts
+    })
+  );
+  app.use(
+    cors({
+      origin: env.CLIENT_ORIGIN.split(",").map((o) => o.trim()),
+      credentials: true
+    })
+  );
+  app.use(compression());
+  app.use(express.json({ limit: "256kb" }));
+  app.use(requestId);
+  app.use(
+    pinoHttp({
+      logger,
+      customProps: (_req, res: Response) => ({ requestId: res.locals["requestId"] })
+    })
+  );
+
+  app.use(healthRouter);
+
+  const spec = buildOpenApiDocument();
+  app.get("/api/openapi.json", (_req, res) => res.json(spec));
+  app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(spec));
+
+  // In production the built SPA is served by the same app.
+  if (env.NODE_ENV === "production") {
+    const clientDist = resolve(here, "../../client/dist");
+    app.use(express.static(clientDist));
+    app.get(/^(?!\/api\/).*/, (_req, res) => res.sendFile(resolve(clientDist, "index.html")));
+  }
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}

@@ -1,0 +1,28 @@
+{
+  "name": "ssa-acceleration-v1",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Single Subject Acceleration (SSA) request intake and review for WCPSS",
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm:dev -w server\" \"npm:dev -w client\"",
+    "build": "npm run build -w server && npm run build -w client",
+    "start": "node server/dist/index.js",
+    "lint": "npm run lint -w server && npm run lint -w client",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w client",
+    "test": "npm run test -w server && npm run test -w client",
+    "migrate": "npm run migrate -w server",
+    "seed:schools": "npm run seed:schools -w server",
+    "refresh:schools": "npm run refresh:schools -w server",
+    "verify": "npm run typecheck && npm run lint && npm run test"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
