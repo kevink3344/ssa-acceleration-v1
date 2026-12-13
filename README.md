@@ -17,6 +17,7 @@ qualification and parent permission, and track outcomes across school years.
 | [docs/plans/implementation-plan.md](docs/plans/implementation-plan.md) | Architecture, data model, API, business rules, phased delivery |
 | [docs/plans/webhook.md](docs/plans/webhook.md) | Google Forms webhook design |
 | [docs/plans/webhook-log.md](docs/plans/webhook-log.md) | Webhook log and replay design |
+| [docs/data/wcpss-schools.csv](docs/data/wcpss-schools.csv) | Canonical WCPSS school list snapshot |
 
 ## Screens
 
@@ -44,6 +45,12 @@ Rendered screenshots are in [docs/images/screenshots](docs/images/screenshots).
 
 [docs/data/wcpss-schools.csv](docs/data/wcpss-schools.csv) — snapshot of the 202 current WCPSS
 schools taken from the district ArcGIS feed (name, short name, grade span, calendar, Track 4 flag).
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request. Until application code exists it
+checks repository hygiene: no committed `.env`, no literal secret in the env template, the school
+snapshot is intact, and every mockup asset and documentation link resolves.
 
 ## Local setup
 

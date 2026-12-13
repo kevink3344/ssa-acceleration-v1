@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene:
+    name: Docs and repository hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: No committed .env
+        run: |
+          if git ls-files --error-unmatch .env >/dev/null 2>&1; then
+            echo "::error::.env is tracked. Remove it and keep secrets out of the repository."
+            exit 1
+          fi
+
+      - name: Env template has no literal secrets
+        run: |
+          value=$(grep -E '^SQL_PASSWORD=' .env.example | head -n1 | cut -d= -f2-)
+          case "$value" in
+            ""|"@Microsoft.KeyVault("*")") echo "SQL_PASSWORD looks safe." ;;
+            *) echo "::error::SQL_PASSWORD in .env.example must be blank or a Key Vault reference."; exit 1 ;;
+          esac
+
+      - name: School list snapshot is intact
+        run: |
+          count=$(($(wc -l < docs/data/wcpss-schools.csv) - 1))
+          echo "Schools in snapshot: $count"
+          test "$count" -eq 202 || { echo "::error::Expected 202 schools, found $count."; exit 1; }
+
+      - name: Mockups reference only files that exist
+        run: |
+          fail=0
+          for f in docs/mockups/*.html; do
+            for ref in $(grep -oE '(src|href)="[^"#:]+' "$f" | sed -E 's/^(src|href)="//'); do
+              case "$ref" in
+                *.html|*.css|*.svg|*.png)
+                  if [ ! -e "docs/mockups/$ref" ]; then
+                    echo "::error file=$f::Missing asset $ref"
+                    fail=1
+                  fi ;;
+              esac
+            done
+          done
+          exit $fail
+
+      - name: Plan links resolve
+        run: |
+          fail=0
+          for f in docs/plans/*.md README.md; do
+            dir=$(dirname "$f")
+            for ref in $(grep -oE '\]\([^)#:]+\.(md|png|html|csv|css)\)' "$f" | sed -E 's/^\]\(//; s/\)$//'); do
+              if [ ! -e "$dir/$ref" ]; then
+                echo "::error file=$f::Broken link $ref"
+                fail=1
+              fi
+            done
+          done
+          exit $fail
