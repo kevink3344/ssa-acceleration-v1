@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Approvals — SSA Acceleration</title>
+<link rel="stylesheet" href="wcpss.css" />
+<link rel="stylesheet" href="_mock.css" />
+</head>
+<body class="wcpss">
+<div class="app">
+  <aside class="side">
+    <div class="side__brand"><img src="wcpss_logo.svg" alt="WCPSS" /></div>
+    <div class="side__brand-sub" style="padding:0 18px 12px">SSA Acceleration</div>
+    <nav class="side__nav">
+      <a class="side__link" href="#"><span class="ico">▤</span> Submissions <span class="count">5,842</span></a>
+      <a class="side__link" href="#"><span class="ico">◔</span> Reports</a>
+      <a class="side__link" href="#"><span class="ico">⌗</span> Webhook Log <span class="count">3</span></a>
+      <div class="side__label">Administration</div>
+      <a class="side__link is-active" href="#"><span class="ico">✓</span> Approvals <span class="count">4</span></a>
+      <a class="side__link" href="#"><span class="ico">⇄</span> School Matching</a>
+      <a class="side__link" href="#"><span class="ico">⚙</span> Settings</a>
+      <a class="side__link" href="#"><span class="ico">☰</span> Audit Trail</a>
+    </nav>
+    <div class="side__foot">Spring 2027 window<br /><b style="color:#fff">Jan 4 – Jan 22</b></div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar-orange"></div>
+    <header class="appbar">
+        <button class="side-toggle" type="button" aria-controls="app-side" aria-expanded="true" title="Collapse menu" aria-label="Collapse menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+        </button>      <div>
+        <div class="appbar__crumb">Administration</div>
+        <div class="appbar__title">Approvals</div>
+      </div>
+      <div class="appbar__user">
+        <span class="wcpss-pill wcpss-pill--accent">SSA Admin</span>
+        <span>Dana Whitfield</span>
+        <div class="avatar">DW</div>
+      </div>
+    </header>
+
+    <main class="page">
+      <div class="page-head">
+        <div>
+          <h1>Approvals</h1>
+          <div class="lede">School staff accounts waiting for access to their school’s submissions.</div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="wcpss-segmented">
+          <button class="is-active">Pending (4)</button>
+          <button>Approved (187)</button>
+          <button>Rejected (2)</button>
+        </div>
+        <div class="spacer"></div>
+        <button class="wcpss-btn wcpss-btn--ghost wcpss-btn--sm">Approve all for same school</button>
+      </div>
+
+      <div class="wcpss-table-wrap">
+        <table class="wcpss-table">
+          <caption>4 accounts pending · oldest request first</caption>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>School</th>
+              <th>Email verified</th>
+              <th>Requested</th>
+              <th style="text-align:right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="wcpss-cell-title">Jamie Ellis</span><span class="wcpss-cell-sub">Assistant Principal</span></td>
+              <td>jellis@wcpss.net</td>
+              <td>Apex Elementary</td>
+              <td><span class="wcpss-pill wcpss-pill--filled">Verified</span></td>
+              <td class="wcpss-mono">Feb 10</td>
+              <td style="text-align:right;white-space:nowrap">
+                <button class="wcpss-btn wcpss-btn--sm">Approve</button>
+                <button class="wcpss-btn wcpss-btn--sm wcpss-btn--ghost">Reject</button>
+              </td>
+            </tr>
+            <tr>
+              <td><span class="wcpss-cell-title">Marcus Boone</span><span class="wcpss-cell-sub">Grade 6 Teacher</span></td>
+              <td>mboone@wcpss.net</td>
+              <td>Apex Elementary</td>
+              <td><span class="wcpss-pill wcpss-pill--filled">Verified</span></td>
+              <td class="wcpss-mono">Feb 10</td>
+              <td style="text-align:right;white-space:nowrap">
+                <button class="wcpss-btn wcpss-btn--sm">Approve</button>
+                <button class="wcpss-btn wcpss-btn--sm wcpss-btn--ghost">Reject</button>
+              </td>
+            </tr>
+            <tr>
+              <td><span class="wcpss-cell-title">Renee Alvarez</span><span class="wcpss-cell-sub">AIG Coordinator</span></td>
+              <td>ralvarez@wcpss.net</td>
+              <td>Davis Drive Elementary</td>
+              <td><span class="wcpss-pill wcpss-pill--filled">Verified</span></td>
+              <td class="wcpss-mono">Feb 11</td>
+              <td style="text-align:right;white-space:nowrap">
+                <button class="wcpss-btn wcpss-btn--sm">Approve</button>
+                <button class="wcpss-btn wcpss-btn--sm wcpss-btn--ghost">Reject</button>
+              </td>
+            </tr>
+            <tr class="row-flagged">
+              <td><span class="wcpss-cell-title">Chris Doyle</span><span class="wcpss-cell-sub">School Counselor</span></td>
+              <td>cdoyle@example.com</td>
+              <td>Wake Forest Elementary</td>
+              <td><span class="wcpss-pill wcpss-pill--vacant">Not verified</span></td>
+              <td class="wcpss-mono">Feb 12</td>
+              <td style="text-align:right;white-space:nowrap">
+                <button class="wcpss-btn wcpss-btn--sm" disabled>Approve</button>
+                <button class="wcpss-btn wcpss-btn--sm wcpss-btn--ghost">Reject</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="wcpss-table-foot">
+          <span>Approving grants read/write access to that school’s submissions only.</span>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+<script>
+  (function () {
+    var app = document.querySelector('.app');
+    var side = document.querySelector('.side');
+    var toggle = document.querySelector('.side-toggle');
+    if (!app || !toggle) return;
+    if (side) side.id = 'app-side';
+
+    // Give every nav link a label + tooltip for the collapsed rail.
+    document.querySelectorAll('.side__link').forEach(function (a) {
+      var icon = a.querySelector('.ico');
+      var count = a.querySelector('.count');
+      var text = a.textContent;
+      if (count) text = text.replace(count.textContent, '');
+      if (icon) text = text.replace(icon.textContent, '');
+      text = text.trim();
+      a.setAttribute('data-tip', text);
+      a.setAttribute('aria-label', text);
+      if (!a.querySelector('.label')) {
+        var span = document.createElement('span');
+        span.className = 'label';
+        span.textContent = text;
+        // Keep the count badge after the label.
+        if (count) a.insertBefore(span, count); else a.appendChild(span);
+      }
+    });
+
+    function setCollapsed(collapsed) {
+      app.classList.toggle('is-collapsed', collapsed);
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+      var label = collapsed ? 'Expand menu' : 'Collapse menu';
+      toggle.title = label;
+      toggle.setAttribute('aria-label', label);
+      try { localStorage.setItem('ssa.sidebar.collapsed', collapsed ? '1' : '0'); } catch (e) {}
+    }
+
+    toggle.addEventListener('click', function () {
+      setCollapsed(!app.classList.contains('is-collapsed'));
+    });
+
+    try {
+      if (localStorage.getItem('ssa.sidebar.collapsed') === '1') setCollapsed(true);
+    } catch (e) {}
+  })();
+</script>
+</body>
+</html>

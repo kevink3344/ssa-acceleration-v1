@@ -1,0 +1,57 @@
+# SSA Acceleration
+
+Single Subject Acceleration (SSA) request intake and review for Wake County Public School System.
+
+Parents submit requests through Google Forms; a Google Apps Script forwards each response to a
+secret-guarded webhook. SSA staff and school staff review the resulting submissions, record
+qualification and parent permission, and track outcomes across school years.
+
+> **Status:** planning. No application code yet — the repository currently holds the design
+> documents, screen mockups, and the school list snapshot.
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [docs/plans/application-idea.md](docs/plans/application-idea.md) | Original requirements |
+| [docs/plans/implementation-plan.md](docs/plans/implementation-plan.md) | Architecture, data model, API, business rules, phased delivery |
+| [docs/plans/webhook.md](docs/plans/webhook.md) | Google Forms webhook design |
+| [docs/plans/webhook-log.md](docs/plans/webhook-log.md) | Webhook log and replay design |
+
+## Screens
+
+Static HTML mockups live in [docs/mockups](docs/mockups) (open any file in a browser).
+Rendered screenshots are in [docs/images/screenshots](docs/images/screenshots).
+
+| Screen | Preview |
+|---|---|
+| Submissions (SSA staff) | [01-submissions.png](docs/images/screenshots/01-submissions.png) |
+| Submission detail | [12-submission-detail.png](docs/images/screenshots/12-submission-detail.png) |
+| Submissions (school staff) | [09-submissions-school-staff.png](docs/images/screenshots/09-submissions-school-staff.png) |
+| School staff review | [14-school-staff-review.png](docs/images/screenshots/14-school-staff-review.png) |
+| Collapsed sidebar | [13-sidebar-collapsed.png](docs/images/screenshots/13-sidebar-collapsed.png) |
+| Reports | [02-reports.png](docs/images/screenshots/02-reports.png) |
+| Webhook log | [03-webhook-log.png](docs/images/screenshots/03-webhook-log.png) |
+| Settings | [04-settings.png](docs/images/screenshots/04-settings.png) |
+| Approvals | [07-approvals.png](docs/images/screenshots/07-approvals.png) |
+| Add submission | [08-add-submission.png](docs/images/screenshots/08-add-submission.png) |
+| School matching | [11-school-matching.png](docs/images/screenshots/11-school-matching.png) |
+| Audit trail | [10-audit-trail.png](docs/images/screenshots/10-audit-trail.png) |
+| Sign in | [05-signin.png](docs/images/screenshots/05-signin.png) |
+| Request access | [06-register.png](docs/images/screenshots/06-register.png) |
+
+## Data
+
+[docs/data/wcpss-schools.csv](docs/data/wcpss-schools.csv) — snapshot of the 202 current WCPSS
+schools taken from the district ArcGIS feed (name, short name, grade span, calendar, Track 4 flag).
+
+## Local setup
+
+1. Copy `.env.example` to `.env` and fill in the values. `.env` is gitignored.
+2. In Azure, set the same keys as App Service settings per slot (`staging` → test database,
+   `production` → production database), using Key Vault references for secrets.
+
+## Design system
+
+[docs/css/wcpss.css](docs/css/wcpss.css) — navy `#165788`, orange `#df6d1c`, Open Sans / Roboto Mono,
+4px control radius, orange top rule. Every screen uses it.

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Add submission — SSA Acceleration</title>
+<link rel="stylesheet" href="wcpss.css" />
+<link rel="stylesheet" href="_mock.css" />
+</head>
+<body class="wcpss">
+<div class="app">
+  <aside class="side">
+    <div class="side__brand"><img src="wcpss_logo.svg" alt="WCPSS" /></div>
+    <div class="side__brand-sub" style="padding:0 18px 12px">SSA Acceleration</div>
+    <nav class="side__nav">
+      <a class="side__link is-active" href="#"><span class="ico">▤</span> Submissions <span class="count">5,842</span></a>
+      <a class="side__link" href="#"><span class="ico">◔</span> Reports</a>
+      <a class="side__link" href="#"><span class="ico">⌗</span> Webhook Log <span class="count">3</span></a>
+      <div class="side__label">Administration</div>
+      <a class="side__link" href="#"><span class="ico">✓</span> Approvals <span class="count">4</span></a>
+      <a class="side__link" href="#"><span class="ico">⚙</span> Settings</a>
+      <a class="side__link" href="#"><span class="ico">☰</span> Audit Trail</a>
+    </nav>
+    <div class="side__foot">Spring 2027 window<br /><b style="color:#fff">Jan 4 – Jan 22</b></div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar-orange"></div>
+    <header class="appbar">
+        <button class="side-toggle" type="button" aria-controls="app-side" aria-expanded="true" title="Collapse menu" aria-label="Collapse menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+        </button>      <div>
+        <div class="appbar__crumb">Submissions / New</div>
+        <div class="appbar__title">Add submission</div>
+      </div>
+      <div class="appbar__user">
+        <span class="wcpss-pill wcpss-pill--filled">SSA Staff</span>
+        <span>Dana Whitfield</span>
+        <div class="avatar">DW</div>
+      </div>
+    </header>
+
+    <main class="page" style="max-width:900px">
+      <div class="page-head">
+        <div>
+          <h1>Add submission</h1>
+          <div class="lede">For phone requests or paper forms. The same duplicate and window checks run as for Google Forms.</div>
+        </div>
+      </div>
+
+      <form class="wcpss-card" onsubmit="return false">
+        <div class="wcpss-card__head">
+          <div class="wcpss-card__title">Student &amp; request</div>
+          <span class="wcpss-pill wcpss-pill--filled">Within window</span>
+        </div>
+        <div class="wcpss-card__body wcpss-stack" style="gap:14px">
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px">
+            <div class="wcpss-field">
+              <span class="wcpss-label">School <span style="color:var(--wcpss-accent-text)">*</span></span>
+              <div class="wcpss-select-wrap" style="display:block"><select class="wcpss-select" style="width:100%"><option selected>Apex Elementary School</option><option>Broughton High School</option><option>Davis Drive Elementary School</option></select></div>
+            </div>
+            <div class="wcpss-field">
+              <span class="wcpss-label">School year</span>
+              <input class="wcpss-input" value="2026–2027" />
+            </div>
+            <div class="wcpss-field">
+              <span class="wcpss-label">Calendar type</span>
+              <div class="wcpss-select-wrap" style="display:block"><select class="wcpss-select" style="width:100%"><option>Traditional</option><option>Modified</option><option>Leadership Academy</option><option>Track 1</option><option>Track 2</option><option>Track 3</option><option>Track 4</option></select></div>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px">
+            <div class="wcpss-field">
+              <span class="wcpss-label">Student first name <span style="color:var(--wcpss-accent-text)">*</span></span>
+              <input class="wcpss-input" placeholder="First name" />
+            </div>
+            <div class="wcpss-field">
+              <span class="wcpss-label">Student last name <span style="color:var(--wcpss-accent-text)">*</span></span>
+              <input class="wcpss-input" placeholder="Last name" />
+            </div>
+            <div class="wcpss-field">
+              <span class="wcpss-label">Grade level</span>
+              <div class="wcpss-select-wrap" style="display:block"><select class="wcpss-select" style="width:100%"><option>K</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px">
+            <div class="wcpss-field">
+              <span class="wcpss-label">Student ID</span>
+              <div class="wcpss-row" style="flex-wrap:nowrap">
+                <input class="wcpss-input" placeholder="7 digits" style="flex:1" />
+                <button class="wcpss-btn wcpss-btn--ghost wcpss-btn--sm" type="button">Verify</button>
+              </div>
+              <span class="wcpss-muted" style="font-size:12px">Unverified — validation endpoint not configured</span>
+            </div>
+            <div class="wcpss-field">
+              <span class="wcpss-label">Request area <span style="color:var(--wcpss-accent-text)">*</span></span>
+              <div class="wcpss-segmented" style="align-self:flex-start">
+                <button type="button" class="is-active">Math</button><button type="button">ELA</button>
+              </div>
+            </div>
+            <div class="wcpss-field">
+              <span class="wcpss-label">Homeroom teacher</span>
+              <input class="wcpss-input" placeholder="Ms. Patterson" />
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+            <div class="wcpss-field">
+              <span class="wcpss-label">Parent name <span style="color:var(--wcpss-accent-text)">*</span></span>
+              <input class="wcpss-input" placeholder="Parent / guardian" />
+            </div>
+            <div class="wcpss-field">
+              <span class="wcpss-label">Email address <span style="color:var(--wcpss-accent-text)">*</span></span>
+              <input class="wcpss-input" type="email" placeholder="name@example.com" />
+            </div>
+          </div>
+
+          <div class="wcpss-notice">
+            <div>Duplicate check: the system flags a submission when the same <b>Student ID + School Year + Request Area</b> already exists. No duplicate found for this student yet.</div>
+          </div>
+        </div>
+        <div class="wcpss-card__foot">
+          <span>Source: <b>SSA Staff (manual)</b> · will be recorded in the audit trail</span>
+          <div class="wcpss-row">
+            <button class="wcpss-btn wcpss-btn--ghost" type="button">Cancel</button>
+            <button class="wcpss-btn">Create submission</button>
+          </div>
+        </div>
+      </form>
+    </main>
+  </div>
+</div>
+<script>
+  (function () {
+    var app = document.querySelector('.app');
+    var side = document.querySelector('.side');
+    var toggle = document.querySelector('.side-toggle');
+    if (!app || !toggle) return;
+    if (side) side.id = 'app-side';
+
+    // Give every nav link a label + tooltip for the collapsed rail.
+    document.querySelectorAll('.side__link').forEach(function (a) {
+      var icon = a.querySelector('.ico');
+      var count = a.querySelector('.count');
+      var text = a.textContent;
+      if (count) text = text.replace(count.textContent, '');
+      if (icon) text = text.replace(icon.textContent, '');
+      text = text.trim();
+      a.setAttribute('data-tip', text);
+      a.setAttribute('aria-label', text);
+      if (!a.querySelector('.label')) {
+        var span = document.createElement('span');
+        span.className = 'label';
+        span.textContent = text;
+        // Keep the count badge after the label.
+        if (count) a.insertBefore(span, count); else a.appendChild(span);
+      }
+    });
+
+    function setCollapsed(collapsed) {
+      app.classList.toggle('is-collapsed', collapsed);
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+      var label = collapsed ? 'Expand menu' : 'Collapse menu';
+      toggle.title = label;
+      toggle.setAttribute('aria-label', label);
+      try { localStorage.setItem('ssa.sidebar.collapsed', collapsed ? '1' : '0'); } catch (e) {}
+    }
+
+    toggle.addEventListener('click', function () {
+      setCollapsed(!app.classList.contains('is-collapsed'));
+    });
+
+    try {
+      if (localStorage.getItem('ssa.sidebar.collapsed') === '1') setCollapsed(true);
+    } catch (e) {}
+  })();
+</script>
+</body>
+</html>

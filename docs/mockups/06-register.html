@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Request access — SSA Acceleration</title>
+<link rel="stylesheet" href="wcpss.css" />
+<link rel="stylesheet" href="_mock.css" />
+</head>
+<body class="wcpss">
+<div class="auth">
+  <aside class="auth__aside">
+    <img src="wcpss_logo.svg" alt="Wake County Public School System" />
+    <div>
+      <div class="wcpss-eyebrow" style="color:#f0934a">School staff registration</div>
+      <h2>Request access to your school’s SSA requests.</h2>
+      <p>Register with the email address you use at school. Choose your school — you will only ever see submissions for that school.</p>
+      <div class="auth__facts" style="margin-top:24px">
+        <div class="auth__fact"><b>1. Register</b><span>Email, password, and your school</span></div>
+        <div class="auth__fact"><b>2. Verify email</b><span>Click the link we send you</span></div>
+        <div class="auth__fact"><b>3. Get approved</b><span>An SSA administrator approves your school access</span></div>
+      </div>
+    </div>
+    <div style="font-size:11.5px;color:#a9c6dd">Wake County Public School System · Office of Advanced Learning</div>
+  </aside>
+
+  <form class="auth__form" onsubmit="return false">
+    <div>
+      <h1>Request access</h1>
+      <div class="lede" style="margin-top:4px">For school staff. SSA staff accounts are created by an administrator.</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="wcpss-field">
+        <span class="wcpss-label">First name</span>
+        <input class="wcpss-input" placeholder="Jamie" />
+      </div>
+      <div class="wcpss-field">
+        <span class="wcpss-label">Last name</span>
+        <input class="wcpss-input" placeholder="Ellis" />
+      </div>
+    </div>
+    <div class="wcpss-field">
+      <span class="wcpss-label">School email</span>
+      <input class="wcpss-input" type="email" placeholder="name@wcpss.net" />
+    </div>
+    <div class="wcpss-field">
+      <span class="wcpss-label">School <span style="color:var(--wcpss-accent-text)">*</span></span>
+      <div class="wcpss-select-wrap" style="display:block">
+        <select class="wcpss-select" style="width:100%">
+          <option value="" selected disabled>Select your school…</option>
+          <option>Apex Elementary School</option>
+          <option>Broughton High School</option>
+          <option>Cedar Fork Elementary School</option>
+          <option>Davis Drive Elementary School</option>
+          <option>Holly Springs Elementary School</option>
+          <option>Wake Forest Elementary School</option>
+        </select>
+      </div>
+      <span class="wcpss-muted" style="font-size:12px">If your school’s name looks different from what you type, we’ll match it for you.</span>
+    </div>
+    <div class="wcpss-field">
+      <span class="wcpss-label">Password</span>
+      <input class="wcpss-input" type="password" placeholder="At least 12 characters" />
+      <span class="wcpss-muted" style="font-size:12px">At least 12 characters, one number, one symbol.</span>
+    </div>
+    <div class="wcpss-field">
+      <span class="wcpss-label">Confirm password</span>
+      <input class="wcpss-input" type="password" placeholder="Re-enter password" />
+    </div>
+    <button class="wcpss-btn" style="justify-content:center;width:100%">Create account</button>
+    <div class="lede" style="text-align:center">Already registered? <a href="#" style="font-weight:700">Sign in</a></div>
+  </form>
+</div>
+</body>
+</html>
