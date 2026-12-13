@@ -6,8 +6,8 @@ Parents submit requests through Google Forms; a Google Apps Script forwards each
 secret-guarded webhook. SSA staff and school staff review the resulting submissions, record
 qualification and parent permission, and track outcomes across school years.
 
-> **Status:** planning. No application code yet — the repository currently holds the design
-> documents, screen mockups, and the school list snapshot.
+> **Status:** Phase 0 complete — API, SPA shell, migrations, school seed, and CI. See
+> [docs/plans/implementation-plan.md](docs/plans/implementation-plan.md) for what comes next.
 
 ## Documentation
 
@@ -54,9 +54,30 @@ snapshot is intact, and every mockup asset and documentation link resolves.
 
 ## Local setup
 
-1. Copy `.env.example` to `.env` and fill in the values. `.env` is gitignored.
-2. In Azure, set the same keys as App Service settings per slot (`staging` → test database,
-   `production` → production database), using Key Vault references for secrets.
+Requirements: Node.js 20.11+ (22 recommended) and npm 10+.
+
+```bash
+npm install            # installs both workspaces (client, server)
+cp .env.example .env   # then fill in the values
+npm run dev            # API on :4000, SPA on :5173 (proxies /api)
+```
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | API (tsx watch) + Vite dev server together |
+| `npm run build` | Compiles the server and builds the SPA into `client/dist` |
+| `npm start` | Runs the built API; in `NODE_ENV=production` it also serves the SPA |
+| `npm test` | Vitest (server) and client tests |
+| `npm run lint` / `npm run typecheck` | ESLint 9 and `tsc` for both workspaces |
+| `npm run migrate` | Applies `server/migrations/*.sql`, recording each in `dbo.schema_migrations` |
+| `npm run seed:schools` | Upserts the school snapshot (never deletes; manual rows preserved) |
+| `npm run refresh:schools` | Diffs the live ArcGIS feed against the database — report only |
+
+API endpoints available today: `GET /health`, `GET /api/openapi.json`, and Swagger UI at
+`/api/docs`. The SPA shell renders a dashboard that reads `/health` live.
+
+In Azure, set the same keys as App Service settings per slot (`staging` → test database,
+`production` → production database), using Key Vault references for secrets.
 
 ## Design system
 
