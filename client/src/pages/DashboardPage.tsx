@@ -1,4 +1,6 @@
 import { useHealth } from "../api/useHealth.js";
+import { useWindows } from "../api/hooks.js";
+import { useAuth } from "../app/AuthContext.js";
 
 function statusPill(tone: "ok" | "warn" | "bad", label: string) {
   const cls = tone === "ok" ? "wcpss-pill--filled" : tone === "warn" ? "wcpss-pill--vacant" : "wcpss-pill--vacant";
@@ -7,6 +9,9 @@ function statusPill(tone: "ok" | "warn" | "bad", label: string) {
 
 export function DashboardPage() {
   const health = useHealth();
+  const { user } = useAuth();
+  const windows = useWindows(Boolean(user));
+  const activeWindow = windows.data?.active ?? null;
 
   return (
     <>
@@ -14,8 +19,8 @@ export function DashboardPage() {
         <div>
           <h1>Dashboard</h1>
           <div className="lede">
-            Phase 0 foundations are running. Submissions, reports, and administration arrive in later
-            phases.
+            Signed in as {user?.firstName} {user?.lastName}
+            {user?.schoolName ? ` · ${user.schoolName}` : ""}. Submissions and reports arrive in later phases.
           </div>
         </div>
         <div className="spacer" style={{ flex: 1 }} />
@@ -51,12 +56,14 @@ export function DashboardPage() {
         <div className="wcpss-tile wcpss-tile--accent">
           <div className="wcpss-tile__main">
             <span className="wcpss-tile__value" style={{ fontSize: 22, lineHeight: 1.5 }}>
-              {health.data
-                ? statusPill(health.data.database === "up" ? "ok" : "warn", health.data.database.replace("_", " "))
-                : "—"}
+              {activeWindow ? activeWindow.label : "—"}
             </span>
-            <span className="wcpss-tile__label">Database</span>
-            <span className="wcpss-tile__sub">Azure SQL · school-ssa-data</span>
+            <span className="wcpss-tile__label">Active school year</span>
+            <span className="wcpss-tile__sub">
+              {activeWindow
+                ? `Standard window ${activeWindow.status === "open" ? "is open" : activeWindow.status}`
+                : "Set in Settings"}
+            </span>
           </div>
         </div>
       </section>
@@ -74,11 +81,11 @@ export function DashboardPage() {
               <b>Phase 0 — Foundations</b>
               <span>API, SPA shell, migrations, school seed, CI</span>
             </li>
-            <li>
+            <li className="is-done">
               <b>Phase 1 — Schema &amp; auth</b>
-              <span>Windows, JWT sign-in, registration, approvals</span>
+              <span>Per-year windows, JWT sign-in, registration, approvals, audit trail</span>
             </li>
-            <li>
+            <li className="is-next">
               <b>Phase 2 — Intake</b>
               <span>Google Forms webhook, school matching, duplicate and window flags</span>
             </li>

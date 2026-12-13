@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import { createApp } from "./app.js";
+import { ensureBootstrapAdmin } from "./auth/bootstrap.js";
 import { env } from "./config/env.js";
 import { logger } from "./config/logger.js";
 import { closePool } from "./db/pool.js";
@@ -13,6 +14,10 @@ server.listen(env.PORT, () => {
     "SSA API listening"
   );
 });
+
+// Create the first administrator once the database is reachable. Failure is
+// logged but never blocks the server from serving requests.
+ensureBootstrapAdmin().catch((err) => logger.error({ err }, "Bootstrap admin check failed"));
 
 async function shutdown(signal: string): Promise<void> {
   logger.info({ signal }, "Shutting down");

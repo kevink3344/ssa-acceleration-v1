@@ -62,6 +62,14 @@ cp .env.example .env   # then fill in the values
 npm run dev            # API on :4000, SPA on :5173 (proxies /api)
 ```
 
+**Sign in for the first time:** the API creates the bootstrap administrator from
+`BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` on first boot (only when no active admin
+exists). The template ships with `admin@ssa.local` / `localdev@12345!` for local development —
+set different values per App Service slot.
+
+**No email is sent in v1.** Registration returns the verification link in the API response and
+shows it on screen, so you can confirm an address without a mail server.
+
 | Command | What it does |
 |---|---|
 | `npm run dev` | API (tsx watch) + Vite dev server together |
@@ -74,7 +82,8 @@ npm run dev            # API on :4000, SPA on :5173 (proxies /api)
 | `npm run refresh:schools` | Diffs the live ArcGIS feed against the database — report only |
 
 API endpoints available today: `GET /health`, `GET /api/openapi.json`, and Swagger UI at
-`/api/docs`. The SPA shell renders a dashboard that reads `/health` live.
+`/api/docs`. Staff sign-in, registration, approvals, per-year submission windows, settings, and
+the audit trail are live; the SPA shell renders a dashboard that reads `/health` live.
 
 In Azure, set the same keys as App Service settings per slot (`staging` → test database,
 `production` → production database), using Key Vault references for secrets.

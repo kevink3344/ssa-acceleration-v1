@@ -52,7 +52,21 @@ export async function query<T = unknown>(
   for (const [name, value] of Object.entries(params)) {
     request.input(name, value);
   }
-  return request.query<T>(text);
+  try {
+    return await request.query<T>(text);
+  } catch (err) {
+    // Log the failing statement (never the parameter values) so a syntax or
+    // schema error can be traced without reproducing it by hand.
+    logger.error(
+      {
+        sql: text.replace(/\s+/g, " ").trim().slice(0, 500),
+        params: Object.keys(params),
+        number: (err as { number?: number }).number
+      },
+      "SQL query failed"
+    );
+    throw err;
+  }
 }
 
 /** Lightweight liveness probe used by /health. */

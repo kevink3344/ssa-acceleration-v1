@@ -1,0 +1,48 @@
+import { Outlet } from "react-router-dom";
+import { AppShell } from "./AppShell.js";
+import { AuthProvider } from "./AuthContext.js";
+import { RequireAuth } from "./RequireAuth.js";
+import { AuthLayout, FormAlert } from "../components/AuthLayout.js";
+import { useAuth } from "./AuthContext.js";
+
+function ForbiddenPage() {
+  const { logout } = useAuth();
+  return (
+    <AuthLayout eyebrow="Access denied" headline="This area is for SSA administrators.">
+      <div>
+        <h1>Administrators only</h1>
+        <div className="lede" style={{ marginTop: 4 }}>
+          Your account does not have access to this screen.
+        </div>
+        <div style={{ marginTop: 16 }}>
+          <FormAlert tone="error">Ask an SSA administrator if you need access.</FormAlert>
+        </div>
+        <div className="wcpss-row" style={{ marginTop: 16 }}>
+          <a className="wcpss-btn wcpss-btn--ghost" href="/dashboard">
+            Back to dashboard
+          </a>
+          <button className="wcpss-btn" onClick={() => void logout()}>
+            Sign out
+          </button>
+        </div>
+      </div>
+    </AuthLayout>
+  );
+}
+
+/** Renders children only for administrators; otherwise shows the denial screen. */
+export function RequireAdmin() {
+  const { isAdmin } = useAuth();
+  if (!isAdmin) return <ForbiddenPage />;
+  return <Outlet />;
+}
+
+export function AppRoot() {
+  return (
+    <AuthProvider>
+      <Outlet />
+    </AuthProvider>
+  );
+}
+
+export { AppShell, RequireAuth };

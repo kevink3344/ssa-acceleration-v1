@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { useHealth } from "../api/useHealth.js";
+import { useWindows } from "../api/hooks.js";
+import { useAuth } from "./AuthContext.js";
 
 interface NavItem {
   to: string;
   label: string;
   icon: string;
   enabled: boolean;
+  adminOnly?: boolean;
 }
 
 const NAV: NavItem[] = [
@@ -14,9 +17,9 @@ const NAV: NavItem[] = [
   { to: "/submissions", label: "Submissions", icon: "▦", enabled: false },
   { to: "/reports", label: "Reports", icon: "◔", enabled: false },
   { to: "/webhook-log", label: "Webhook Log", icon: "⌗", enabled: false },
-  { to: "/approvals", label: "Approvals", icon: "✓", enabled: false },
+  { to: "/approvals", label: "Approvals", icon: "✓", enabled: true, adminOnly: true },
   { to: "/school-matching", label: "School Matching", icon: "⇄", enabled: false },
-  { to: "/settings", label: "Settings", icon: "⚙", enabled: false },
+  { to: "/settings", label: "Settings", icon: "⚙", enabled: true, adminOnly: true },
   { to: "/audit", label: "Audit Trail", icon: "☰", enabled: false }
 ];
 
@@ -33,6 +36,13 @@ function readCollapsed(): boolean {
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const health = useHealth();
+  const { user, logout, isAdmin } = useAuth();
+  const windows = useWindows(Boolean(user));
+  const activeWindow = windows.data?.active ?? null;
+  const windowLabel = activeWindow
+    ? `${activeWindow.label} · ${activeWindow.status === "open" ? "window open" : activeWindow.status}`
+    : null;
+  const nav = NAV.filter((item) => !item.adminOnly || isAdmin);
 
   function toggle() {
     setCollapsed((prev) => {
@@ -65,7 +75,7 @@ export function AppShell() {
         </div>
         <div className="side__brand-sub">SSA Acceleration</div>
         <nav className="side__nav">
-          {NAV.map((item) =>
+          {nav.map((item) =>
             item.enabled ? (
               <NavLink
                 key={item.to}
@@ -96,7 +106,7 @@ export function AppShell() {
           )}
         </nav>
         <div className="side__foot">
-          Spring window dates are managed in Settings.
+          {windowLabel ?? "Spring window dates are managed in Settings."}
           <br />
           <span className={`status-dot ${dbTone}`} aria-hidden="true" /> {dbLabel}
         </div>
@@ -132,10 +142,24 @@ export function AppShell() {
             <div className="appbar__title">Dashboard</div>
           </div>
           <div className="appbar__user">
-            <span className="wcpss-pill wcpss-pill--neutral">Planning build</span>
-            <a className="wcpss-btn wcpss-btn--ghost wcpss-btn--sm" href="/api/docs" target="_blank" rel="noreferrer">
-              API docs
-            </a>
+            {user && (
+              <>
+                <span className={`wcpss-pill ${isAdmin ? "wcpss-pill--accent" : "wcpss-pill--filled"}`}>
+                  {user.role === "ssa_admin" ? "SSA Admin" : user.role === "ssa_staff" ? "SSA Staff" : "School Staff"}
+                </span>
+                <span>
+                  {user.firstName} {user.lastName}
+                  {user.schoolName ? ` · ${user.schoolName}` : ""}
+                </span>
+                <div className="avatar" aria-hidden="true">
+                  {user.firstName.charAt(0)}
+                  {user.lastName.charAt(0)}
+                </div>
+                <button className="wcpss-btn wcpss-btn--ghost wcpss-btn--sm" onClick={() => void logout()}>
+                  Sign out
+                </button>
+              </>
+            )}
           </div>
         </header>
         <main className="page">

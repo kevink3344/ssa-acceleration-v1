@@ -10,7 +10,13 @@ import { env } from "./config/env.js";
 import { logger } from "./config/logger.js";
 import { errorHandler, notFoundHandler, requestId } from "./middleware/errors.js";
 import { buildOpenApiDocument } from "./openapi.js";
+import { auditRouter } from "./routes/audit.js";
+import { authRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
+import { schoolsRouter } from "./routes/schools.js";
+import { settingsRouter } from "./routes/settings.js";
+import { usersRouter } from "./routes/users.js";
+import { windowsRouter } from "./routes/windows.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -42,6 +48,13 @@ export function createApp(): Express {
   );
 
   app.use(healthRouter);
+
+  app.use("/api/auth", authRouter);
+  app.use("/api/schools", schoolsRouter);
+  app.use("/api/windows", windowsRouter);
+  app.use("/api/users", usersRouter);
+  app.use("/api/settings", settingsRouter);
+  app.use("/api/audit", auditRouter);
 
   const spec = buildOpenApiDocument();
   app.get("/api/openapi.json", (_req, res) => res.json(spec));

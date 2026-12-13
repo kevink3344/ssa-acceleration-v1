@@ -1,15 +1,36 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import { AppShell } from "./AppShell.js";
+import { AppRoot, AppShell, RequireAdmin, RequireAuth } from "./AppRoot.js";
 import { DashboardPage } from "../pages/DashboardPage.js";
 import { NotFoundPage } from "../pages/NotFoundPage.js";
+import { SignInPage } from "../pages/SignInPage.js";
+import { RegisterPage } from "../pages/RegisterPage.js";
+import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "../pages/PasswordPages.js";
+import { ApprovalsPage } from "../pages/ApprovalsPage.js";
+import { SettingsPage } from "../pages/SettingsPage.js";
 
 export function App() {
   return (
     <Routes>
-      <Route element={<AppShell />}>
-        <Route index element={<Navigate to="/dashboard" replace />} />
-        <Route path="dashboard" element={<DashboardPage />} />
-        <Route path="*" element={<NotFoundPage />} />
+      <Route element={<AppRoot />}>
+        {/* Public */}
+        <Route path="sign-in" element={<SignInPage />} />
+        <Route path="register" element={<RegisterPage />} />
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="reset-password" element={<ResetPasswordPage />} />
+        <Route path="verify-email" element={<VerifyEmailPage />} />
+
+        {/* Signed-in shell */}
+        <Route element={<RequireAuth />}>
+          <Route element={<AppShell />}>
+            <Route index element={<Navigate to="/dashboard" replace />} />
+            <Route path="dashboard" element={<DashboardPage />} />
+            <Route element={<RequireAdmin />}>
+              <Route path="approvals" element={<ApprovalsPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+            </Route>
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+        </Route>
       </Route>
     </Routes>
   );
