@@ -5,7 +5,7 @@ answered by the product owner and are recorded inline there; the built result ma
 Verified live against both SQL Server and Turso (§10).
 **Date:** 2026-09-15
 **Area:** Admin → Webhook Log (inbound Google Forms intake observability + replay)
-**Related:** [`docs/plans/webhook.md`](./webhook.md) (the original intake feature), [`docs/features/webhook.md`](../features/webhook.md), [`docs/plans/dual-db.md`](./dual-db.md) §5.3, [`docs/plans/delete-form.md`](./delete-form.md) (formatting precedent)
+**Related:** [webhook.md](./webhook.md) (the original intake feature). References to `docs/features/webhook.md`, `docs/plans/dual-db.md`, and `docs/plans/delete-form.md` point at documents that were not carried into this repository; they are kept as plain names rather than links.
 
 ---
 
