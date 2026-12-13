@@ -355,7 +355,7 @@ Each phase ends with something demoable.
 
 | Phase | Deliverable | Key work | Est. |
 |---|---|---|---|
-| **0 — Foundations** | Repo, CI, Azure dev env | Vite+Express scaffold, `wcpss.css` integration, Bicep (App Service + staging slot + Azure SQL + Key Vault), migrations + seed runner, `/health`, Swagger shell, GitHub Actions build/test | 3 d |
+| **0 — Foundations** | Repo, CI, Azure dev env | Vite+Express scaffold, `wcpss.css` integration, Bicep (App Service + staging slot + Azure SQL + Key Vault), migrations + seed runner, `/health`, Swagger shell, GitHub Actions build/test, **deploy workflow to the `staging` slot** | 3 d |
 | **1 — Schema & auth** | Login, register, approval | Tables 001–002, **`submission_windows` + year rollover API**, schools seed from the ArcGIS snapshot (`docs/data/wcpss-schools.csv`), JWT + refresh, email verify, password reset, approvals API + screen, audit middleware | 6 d |
 | **2 — Intake** | Google Forms end-to-end | `POST /webhook/google`, log-first webhook_events, **school matcher + review queue**, duplicate + window by calendar type, async ID validation, Apps Script template, Settings integration fields | 6 d |
 | **3 — Submissions UI** | Grid, drawer, manual add | DataTable + filters + paging, drawer with review fields, comments, optimistic concurrency, school scoping, Add Submission, inline school picker for unresolved rows | 6 d |
@@ -399,7 +399,24 @@ Adapted from webhook.md §3 — same shape, flat SSA fields, `form_key` instead 
 
 ---
 
-## 12. Risks
+## 12. Before Phase 0 — prerequisites checklist
+
+Things only the product owner can supply; each blocks a specific phase.
+
+| # | Item | Needed by | Notes |
+|---|---|---|---|
+| 1 | **Google Form → Apps Script deployment** | Phase 2 | The Apps Script must be deployed as a web app / trigger on the real forms; we need the form question titles (or the form itself) to lock the label → field mapping. |
+| 2 | **A known-good Student ID** | Phase 2 | Every ID tested so far returns `valid: "No"`. One ID that should return `"Yes"` proves the happy path and the `canvasId` value. |
+| 3 | **Replacement Student ID webhook URL** | Phase 2 | Current `sig=` token is expired. Until then validation stays disabled (`unverified`). |
+| 4 | **GitHub Actions → Azure deploy credential** | Phase 0 | OIDC federated credential on an Entra app (preferred) or a publish profile secret. Needed for the `staging` slot deploy workflow. |
+| 5 | **Azure SQL firewall rule** | Phase 0 | Allow the App Service outbound IPs (and the developer IP for local work). |
+| 6 | **Distinct `BOOTSTRAP_ADMIN_*` per slot** | Phase 0 | The template's bootstrap credentials are public; set different values in `staging` and `production`. |
+| 7 | **Key Vault** | Phase 0 | Holds `SQL_PASSWORD`, `JWT_SECRET`, `SECRETS_ENCRYPTION_KEY`, `GOOGLE_FORMS_WEBHOOK_SECRET`, `STUDENT_ID_WEBHOOK_URL`. |
+| 8 | **Least-privilege SQL login** | Phase 1 | `db_datareader` / `db_datawriter` / `EXECUTE` for the runtime; `db_owner` only for migrations. |
+| 9 | **District records / privacy sign-off** | Phase 7 | Student PII in Azure; confirm data-residency and retention with district IT before go-live. |
+| 10 | **Custom domain + TLS** | Phase 7 | If the app should live on a `wcpss.net` subdomain rather than `*.azurewebsites.net`. |
+
+## 13. Risks
 
 | Risk | Mitigation |
 |---|---|
