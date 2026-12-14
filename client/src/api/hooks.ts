@@ -119,6 +119,24 @@ export function useRejectUser() {
   });
 }
 
+export interface CreateUserInput {
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: Role;
+  schoolId: number | null;
+  password: string;
+}
+
+export function useCreateUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreateUserInput) =>
+      apiRequest<{ user: UserRecord }>("/api/users", { method: "POST", body, token: getAccessToken() }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["users"] })
+  });
+}
+
 export function useUpdateUser() {
   const qc = useQueryClient();
   return useMutation({

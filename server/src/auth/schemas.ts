@@ -69,6 +69,29 @@ export const approveSchema = z.object({
 
 export const rejectSchema = z.object({ reason: z.string().trim().max(500).optional() });
 
+/**
+ * Admin-created account. Unlike self-registration the admin chooses the role
+ * and school, and the account is active immediately (email is already
+ * confirmed — no verification link is needed).
+ */
+export const createUserSchema = z
+  .object({
+    firstName: z.string().trim().min(1, "First name is required").max(100),
+    lastName: z.string().trim().min(1, "Last name is required").max(100),
+    email: emailSchema,
+    role: roleSchema,
+    schoolId: z.coerce.number().int().positive().nullable().optional(),
+    password: passwordSchema
+  })
+  .superRefine((v, ctx) => {
+    if (v.role === "school_staff" && !v.schoolId) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["schoolId"], message: "School staff must be linked to a school." });
+    }
+    if (v.role !== "school_staff" && v.schoolId) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["schoolId"], message: "SSA staff are not linked to a single school." });
+    }
+  });
+
 export const updateUserSchema = z
   .object({
     role: roleSchema.optional(),

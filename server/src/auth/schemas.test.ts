@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { passwordSchema, registerSchema } from "./schemas.js";
+import { createUserSchema, passwordSchema, registerSchema } from "./schemas.js";
 
 describe("passwordSchema", () => {
   it("accepts a strong password", () => {
@@ -38,5 +38,32 @@ describe("registerSchema", () => {
       password: "StrongPass!2027"
     });
     expect(result.success).toBe(false);
+  });
+});
+
+describe("createUserSchema", () => {
+  const base = {
+    firstName: "Jamie",
+    lastName: "Ellis",
+    email: "jamie.ellis@wcpss.net",
+    password: "StrongPass!2027"
+  };
+
+  it("accepts school staff with a school", () => {
+    const result = createUserSchema.safeParse({ ...base, role: "school_staff", schoolId: "5" });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.schoolId).toBe(5);
+  });
+
+  it("accepts SSA staff without a school", () => {
+    expect(createUserSchema.safeParse({ ...base, role: "ssa_staff" }).success).toBe(true);
+  });
+
+  it("rejects school staff without a school", () => {
+    expect(createUserSchema.safeParse({ ...base, role: "school_staff", schoolId: null }).success).toBe(false);
+  });
+
+  it("rejects SSA staff with a school", () => {
+    expect(createUserSchema.safeParse({ ...base, role: "ssa_admin", schoolId: 5 }).success).toBe(false);
   });
 });

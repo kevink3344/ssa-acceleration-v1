@@ -164,6 +164,37 @@ export function buildOpenApiDocument() {
           description: "Filter with status, role, schoolId, q. Admin only.",
           security: [{ bearerAuth: [] }],
           responses: { "200": { description: "Users" }, "403": { description: "Not an administrator" } }
+        },
+        post: {
+          tags: ["Admin"],
+          summary: "Create an active account directly",
+          description:
+            "Admin-created accounts skip self-registration: the email is treated as confirmed and the account is active immediately. School staff require a schoolId; SSA staff must not have one.",
+          security: [{ bearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["firstName", "lastName", "email", "role", "password"],
+                  properties: {
+                    firstName: { type: "string" },
+                    lastName: { type: "string" },
+                    email: { type: "string", format: "email" },
+                    role: { type: "string", enum: ["ssa_admin", "ssa_staff", "school_staff"] },
+                    schoolId: { type: "integer", nullable: true },
+                    password: { type: "string", minLength: 12 }
+                  }
+                }
+              }
+            }
+          },
+          responses: {
+            "201": { description: "Created" },
+            "409": { description: "Email already in use" },
+            "422": { description: "Validation failed" }
+          }
         }
       },
       "/api/users/{id}/approve": {

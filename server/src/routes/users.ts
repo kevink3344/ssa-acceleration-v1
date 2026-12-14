@@ -1,14 +1,25 @@
 import { Router } from "express";
 import { audit } from "../auth/audit.js";
-import { approveSchema, rejectSchema, updateUserSchema, roleSchema, userStatusSchema } from "../auth/schemas.js";
+import { hashPassword } from "../auth/crypto.js";
+import {
+  approveSchema,
+  createUserSchema,
+  rejectSchema,
+  updateUserSchema,
+  roleSchema,
+  userStatusSchema
+} from "../auth/schemas.js";
 import {
   approveUser,
+  createUser,
+  findUserByEmailNormalized,
   findUserById,
   listUsers,
   rejectUser,
   toPublicUser,
   updateUserFields
 } from "../auth/users-repo.js";
+import { query } from "../db/pool.js";
 import { revokeAllRefreshTokens } from "../auth/tokens-repo.js";
 import { logger } from "../config/logger.js";
 import { clientIp, requireAuth, requireRole } from "../middleware/auth.js";
@@ -42,6 +53,80 @@ usersRouter.get("/", requireRole("ssa_admin"), async (req, res, next) => {
       offset
     });
     res.json({ users: rows.map(toPublicUser), total, page: Math.floor(offset / limit) + 1, limit });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// POST /api/users — admin creates an active account directly (no email step)
+// ---------------------------------------------------------------------------
+usersRouter.post("/", requireRole("ssa_admin"), validateBody(createUserSchema), async (req, res, next) => {
+  try {
+    const body = req.body as ReturnType<typeof createUserSchema.parse>;
+
+    const existing = await findUserByEmailNormalized(body.email);
+    if (existing) {
+      throw new HttpError(409, "EMAIL_IN_USE", "An account with that email already exists.", {
+        email: "An account with that email already exists."
+      });
+    }
+
+    let schoolId: number | null = null;
+    if (body.role === "school_staff") {
+      const requestedSchoolId = body.schoolId;
+      if (requestedSchoolId === null || requestedSchoolId === undefined) {
+        throw new HttpError(422, "INVALID_SCHOOL", "Choose a school from the list.", {
+          schoolId: "Choose a school from the list."
+        });
+      }
+      const school = await query<{ id: number; name: string; is_active: boolean }>(
+        "SELECT id, name, is_active FROM dbo.schools WHERE id = @id",
+        { id: requestedSchoolId }
+      );
+      const schoolRow = school.recordset[0];
+      if (!schoolRow || !schoolRow.is_active) {
+        throw new HttpError(422, "INVALID_SCHOOL", "Choose a school from the list.", {
+          schoolId: "Choose a school from the list."
+        });
+      }
+      schoolId = schoolRow.id;
+    }
+
+    const passwordHash = await hashPassword(body.password);
+    const userId = await createUser({
+      email: body.email,
+      emailNormalized: body.email,
+      passwordHash,
+      firstName: body.firstName,
+      lastName: body.lastName,
+      role: body.role,
+      schoolId,
+      status: "active"
+    });
+
+    // An admin-created account is confirmed and approved on the spot.
+    await query(
+      `UPDATE dbo.users
+       SET email_verified_at = SYSUTCDATETIME(), approved_at = SYSUTCDATETIME(), approved_by_user_id = @actor
+       WHERE id = @id`,
+      { id: userId, actor: req.auth!.userId }
+    );
+
+    const created = await findUserById(userId);
+    await audit(
+      {
+        actorUserId: req.auth!.userId,
+        actorLabel: req.auth!.email,
+        action: "user.created",
+        entityType: "user",
+        entityId: userId,
+        after: { email: body.email, role: body.role, schoolId, status: "active" },
+        ip: clientIp(req)
+      },
+      (err) => logger.error({ err }, "Audit write failed for user creation")
+    );
+    res.status(201).json({ user: created ? toPublicUser(created) : null });
   } catch (err) {
     next(err);
   }

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { isApiError, useAuth, type Role } from "../app/AuthContext.js";
 import {
   useApproveUser,
+  useCreateUser,
   useRejectUser,
   useSchools,
   useUpdateUser,
@@ -387,6 +388,196 @@ function UserDrawer({ userId, onClose }: { userId: number; onClose: () => void }
 }
 
 /**
+ * Slide-out panel for creating an account directly. The account is active as
+ * soon as it is saved (email treated as confirmed, no verification link).
+ */
+function AddUserDrawer({ onClose }: { onClose: () => void }) {
+  const schools = useSchools();
+  const create = useCreateUser();
+
+  const [form, setForm] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    role: "school_staff" as Role,
+    schoolId: "",
+    password: ""
+  });
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const schoolId = form.schoolId ? Number(form.schoolId) : null;
+  const schoolValid = form.role === "school_staff" ? schoolId !== null : schoolId === null;
+  const passwordValid = form.password.length >= 12;
+  const canSave =
+    form.firstName.trim() &&
+    form.lastName.trim() &&
+    form.email.trim() &&
+    passwordValid &&
+    schoolValid &&
+    !create.isPending;
+
+  async function onSave() {
+    setError(null);
+    try {
+      await create.mutateAsync({
+        firstName: form.firstName.trim(),
+        lastName: form.lastName.trim(),
+        email: form.email.trim(),
+        role: form.role,
+        schoolId: form.role === "school_staff" ? schoolId : null,
+        password: form.password
+      });
+      onClose();
+    } catch (err) {
+      setError(isApiError(err) ? err.message : "Could not create this account.");
+    }
+  }
+
+  return (
+    <>
+      <div className="scrim is-open" onClick={onClose} aria-hidden="true" />
+      <aside className="drawer" style={{ "--drawer-width": "480px" } as React.CSSProperties} aria-label="Add user">
+        <div className="drawer__head">
+          <div className="wcpss-row">
+            <button className="drawer__close" onClick={onClose} aria-label="Close panel" title="Close (Esc)">
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+          <h2 style={{ marginTop: 8 }}>Add user</h2>
+          <div className="wcpss-muted" style={{ fontSize: 12.5 }}>
+            Creates an active account — the person can sign in immediately with the password you set.
+          </div>
+        </div>
+
+        <div className="drawer__body">
+          <fieldset className="fieldset">
+            <legend>Account</legend>
+            <div className="form-grid">
+              <div className="wcpss-field">
+                <label className="wcpss-label" htmlFor="new-user-first">
+                  First name
+                </label>
+                <input
+                  id="new-user-first"
+                  className="wcpss-input"
+                  value={form.firstName}
+                  onChange={(e) => setForm({ ...form, firstName: e.target.value })}
+                />
+              </div>
+              <div className="wcpss-field">
+                <label className="wcpss-label" htmlFor="new-user-last">
+                  Last name
+                </label>
+                <input
+                  id="new-user-last"
+                  className="wcpss-input"
+                  value={form.lastName}
+                  onChange={(e) => setForm({ ...form, lastName: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="wcpss-field">
+              <label className="wcpss-label" htmlFor="new-user-email">
+                Email
+              </label>
+              <input
+                id="new-user-email"
+                className="wcpss-input"
+                type="email"
+                placeholder="name@wcpss.net"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+              />
+            </div>
+            <div className="wcpss-field">
+              <label className="wcpss-label" htmlFor="new-user-role">
+                Role
+              </label>
+              <div className="wcpss-select-wrap">
+                <select
+                  id="new-user-role"
+                  className="wcpss-select"
+                  value={form.role}
+                  onChange={(e) => {
+                    const role = e.target.value as Role;
+                    setForm({ ...form, role, schoolId: role === "school_staff" ? form.schoolId : "" });
+                  }}
+                >
+                  <option value="school_staff">{ROLE_LABELS.school_staff}</option>
+                  <option value="ssa_staff">{ROLE_LABELS.ssa_staff}</option>
+                  <option value="ssa_admin">{ROLE_LABELS.ssa_admin}</option>
+                </select>
+              </div>
+            </div>
+            <div className="wcpss-field">
+              <label className="wcpss-label" htmlFor="new-user-school">
+                School
+              </label>
+              <div className="wcpss-select-wrap">
+                <select
+                  id="new-user-school"
+                  className="wcpss-select"
+                  value={form.schoolId}
+                  disabled={form.role !== "school_staff"}
+                  onChange={(e) => setForm({ ...form, schoolId: e.target.value })}
+                >
+                  <option value="">{form.role === "school_staff" ? "Choose a school" : "Not linked to a school"}</option>
+                  {schools.data?.schools.map((s) => (
+                    <option key={s.id} value={String(s.id)}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <span className="wcpss-muted" style={{ fontSize: 12 }}>
+                {form.role === "school_staff"
+                  ? "School staff see only their own school’s submissions."
+                  : "SSA staff see every school’s submissions."}
+              </span>
+            </div>
+            <div className="wcpss-field">
+              <label className="wcpss-label" htmlFor="new-user-password">
+                Password
+              </label>
+              <input
+                id="new-user-password"
+                className="wcpss-input"
+                type="password"
+                autoComplete="new-password"
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+              />
+              <span className="wcpss-muted" style={{ fontSize: 12 }}>
+                At least 12 characters with a letter, a number, and a symbol. Share it with the person directly.
+              </span>
+            </div>
+          </fieldset>
+
+          {error && <FormAlert tone="error">{error}</FormAlert>}
+        </div>
+
+        <div className="drawer__foot">
+          <button className="wcpss-btn wcpss-btn--ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="wcpss-btn" disabled={!canSave} onClick={() => void onSave()}>
+            {create.isPending ? "Creating…" : "Create user"}
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+/**
  * Users: the approvals queue and staff directory. Pending accounts are listed
  * first so a new registration is visible as soon as the page opens, and each
  * row opens the account panel where the role and school are set on approval.
@@ -397,6 +588,7 @@ export function UsersSection() {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
 
   // Debounce the search box so typing does not fire a request per keystroke.
   useEffect(() => {
@@ -428,11 +620,16 @@ export function UsersSection() {
             Approve new school staff and manage roles · approving grants access to that school’s submissions only
           </div>
         </div>
-        <span
-          className={pendingCount > 0 ? "wcpss-pill wcpss-pill--accent" : "wcpss-pill wcpss-pill--filled"}
-        >
-          {pendingCount} pending
-        </span>
+        <div className="wcpss-row">
+          <span
+            className={pendingCount > 0 ? "wcpss-pill wcpss-pill--accent" : "wcpss-pill wcpss-pill--filled"}
+          >
+            {pendingCount} pending
+          </span>
+          <button className="wcpss-btn wcpss-btn--ghost wcpss-btn--sm" onClick={() => setAdding(true)}>
+            <Plus size={14} aria-hidden="true" /> Add user
+          </button>
+        </div>
       </div>
 
       <div className="wcpss-card__body wcpss-stack">
@@ -580,6 +777,7 @@ export function UsersSection() {
       </div>
 
       {selectedId !== null && <UserDrawer userId={selectedId} onClose={() => setSelectedId(null)} />}
+      {adding && <AddUserDrawer onClose={() => setAdding(false)} />}
     </div>
   );
 }
