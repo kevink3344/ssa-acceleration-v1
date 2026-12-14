@@ -20,6 +20,7 @@ import { webhooksRouter } from "./routes/student-id-webhooks.js";
 import { submissionsRouter } from "./routes/submissions.js";
 import { usersRouter } from "./routes/users.js";
 import { webhookRouter } from "./routes/webhook.js";
+import { webhookEventsRouter } from "./routes/webhook-events.js";
 import { windowsRouter } from "./routes/windows.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -42,7 +43,18 @@ export function createApp(): Express {
     })
   );
   app.use(compression());
-  app.use(express.json({ limit: "256kb" }));
+  app.use(
+    express.json({
+      limit: "256kb",
+      verify: (req, _res, buf) => {
+        // Keep the raw bytes for the webhook path so the Webhook Log stores
+        // exactly what arrived (capped at 64 KB).
+        if ((req as { originalUrl?: string }).originalUrl?.startsWith("/api/webhook/google") && buf.length <= 64 * 1024) {
+          (req as { rawBody?: string }).rawBody = buf.toString("utf8");
+        }
+      }
+    })
+  );
   app.use(requestId);
   app.use(
     pinoHttp({
@@ -64,6 +76,7 @@ export function createApp(): Express {
   app.use("/api/settings", settingsRouter);
   app.use("/api/audit", auditRouter);
   app.use("/api/submissions", submissionsRouter);
+  app.use("/api/webhook/events", webhookEventsRouter);
   app.use("/api/webhook", webhookRouter);
 
   const spec = buildOpenApiDocument();

@@ -1,14 +1,26 @@
 # Google Forms intake — Apps Script setup
 
 **Script:** [`ssa-google-form-webhook.gs`](./ssa-google-form-webhook.gs)
-**Form:** [NEW - 2027 SSA Spring Testing Request](https://docs.google.com/forms/d/1zvFBQ0jj18ltUMr43IhWcDYsFak3aJz5g12iWJaj5hw/edit)
 **Endpoint:** `POST /api/webhook/google` (built in Phase 2)
+
+The 2027 intake has **two Google Forms**. Both carry the same questions and item ids;
+only the calendar-type options differ (the Track 4 form lists "Track 4" alone). Install
+the same script once per form, each with its own `SSA_FORM_KEY` script property:
+
+| Form | Form URL | `SSA_FORM_KEY` | Calendar options |
+|---|---|---|---|
+| Leadership Academies, Modified, Traditional, Tracks 1–3 | [edit](https://docs.google.com/forms/d/1U7UC3meZ4GaDNrBe5g4U7gjc5OLDTH1RcLs8Pwx883Y/edit) | `ssa-standard-2027` | Leadership Academies, Modified, Track 1, Track 2, Track 3, Traditional |
+| Track 4 Calendar Only | [edit](https://docs.google.com/forms/d/1bqDngQY_hUv31UkrwJ00GedQhvX6yL3C9x2tIX2RvrI/edit) | `ssa-track4-2027` | Track 4 |
+
+Both `form_key`s are registered in `dbo.forms` (see
+[`007_register_track4_form.sql`](../../server/migrations/007_register_track4_form.sql)).
+The form's `calendar_scope` (`standard` / `track4`) ties it to the right window.
 
 ---
 
 ## 1. What the form contains
 
-Read from the live form (9 sections, branching on school level):
+Read from both live forms (9 sections, branching on school level):
 
 | Section | Question | Content |
 |---|---|---|
@@ -23,8 +35,12 @@ Read from the live form (9 sections, branching on school level):
 | 8 | Student Last Name, First Name, Infinite campus or student ID, current grade, homeroom teacher | short answer / choice |
 | 9 | I am requesting a test for SSA in the following area. | English Language Arts (ELA) / Math |
 
-Calendar options: **Leadership Academies, Modified, Track 1, Track 2, Track 3, Traditional**.
-Grade options: **Kindergarten, 1st, 2nd, 3rd, 4th, 5th, 6th, 7th**.
+Calendar options: **Leadership Academies, Modified, Track 1, Track 2, Track 3, Traditional**
+on the standard form; **Track 4** alone on the Track 4 form.
+Grade options: **Kindergarten, 1st, 2nd, 3rd, 4th, 5th, 6th, 7th** (both forms).
+
+Both forms collect the respondent's email (`Email` question, required) and both are
+structured identically — the item ids below were verified against both live forms.
 
 ---
 
@@ -59,9 +75,16 @@ Google keeps item ids stable when a question is renamed, so editing a title will
 break the mapping. If you ever need to confirm the ids, run `logFormQuestions()` from
 the Apps Script editor — it prints every question title and id.
 
+**Both forms share this mapping.** The standard and Track 4 forms have the same
+questions with the same item ids; only the calendar-type option list differs. The
+Track 4 form's calendar answer arrives as `Track 4`, which the app assigns to the
+Track 4 window (`calendarGroup("Track 4") === "track4"`).
+
 ---
 
 ## 3. Setup
+
+Do this once for **each** form (standard and Track 4):
 
 1. Open the form → **⋮ (More) → Apps Script**.
 2. Replace `Code.gs` with [`ssa-google-form-webhook.gs`](./ssa-google-form-webhook.gs).
@@ -71,13 +94,15 @@ the Apps Script editor — it prints every question title and id.
 |---|---|
 | `SSA_API_BASE_URL` | `https://<your-app>.azurewebsites.net` (or `http://localhost:4000` for local testing) |
 | `SSA_WEBHOOK_SECRET` | the same value as `GOOGLE_FORMS_WEBHOOK_SECRET` in the app's settings |
-| `SSA_FORM_KEY` | `ssa-standard-2027` (the `form_key` registered in the app) |
+| `SSA_FORM_KEY` | `ssa-standard-2027` for the standard form, `ssa-track4-2027` for the Track 4 form |
 
-4. **Triggers** (clock icon) → **Add trigger** → `onFormSubmit` → event source
+4. Run `logFormQuestions()` once from the editor and confirm the printed item ids
+   match the table in §2.
+5. **Triggers** (clock icon) → **Add trigger** → `onFormSubmit` → event source
    **From form** → **On form submit** → Save. Approve the permission prompt.
-5. Test without touching the real form: select `testWebhook` → **Run**. It posts a
+6. Test without touching the real form: select `testWebhook` → **Run**. It posts a
    sample submission and logs the response.
-6. Submit the form once and open **Executions** — a green run means the API returned
+7. Submit the form once and open **Executions** — a green run means the API returned
    `201`. Then check **Admin → Webhook Log** in the app.
 
 ---

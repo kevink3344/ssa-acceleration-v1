@@ -335,6 +335,118 @@ export function useTestAllWebhooks() {
   });
 }
 
+export interface WebhookEvent {
+  id: number;
+  source: string;
+  receivedAt: string;
+  remoteIp: string | null;
+  userAgent: string | null;
+  authResult: string;
+  status: "succeeded" | "failed";
+  httpStatus: number;
+  errorCode: string | null;
+  error: string | null;
+  formId: number | null;
+  submissionId: number | null;
+  publicId: string | null;
+  payloadBytes: number | null;
+  payloadHash: string | null;
+  replayOf: number | null;
+  replayedBy: number | null;
+  payloadRaw?: string | null;
+}
+
+export interface WebhookEventQuery {
+  status?: "succeeded" | "failed" | "";
+  formId?: number | "";
+  limit?: number;
+  offset?: number;
+}
+
+export function useWebhookEvents(query: WebhookEventQuery = {}) {
+  return useQuery({
+    queryKey: ["webhook-events", query],
+    queryFn: ({ signal }) => {
+      const params = new URLSearchParams();
+      if (query.status) params.set("status", query.status);
+      if (query.formId) params.set("form_id", String(query.formId));
+      if (query.limit) params.set("limit", String(query.limit));
+      if (query.offset) params.set("offset", String(query.offset));
+      const qs = params.toString();
+      return apiRequest<{ events: WebhookEvent[]; total: number }>(`/api/webhook/events${qs ? `?${qs}` : ""}`, {
+        signal,
+        token: getAccessToken()
+      });
+    }
+  });
+}
+
+export function useWebhookEvent(id: number | null) {
+  return useQuery({
+    queryKey: ["webhook-event", id],
+    enabled: id !== null,
+    queryFn: ({ signal }) =>
+      apiRequest<{ event: WebhookEvent }>(`/api/webhook/events/${id}`, { signal, token: getAccessToken() })
+  });
+}
+
+export function useReplayWebhookEvent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiRequest<{ event: WebhookEvent }>(`/api/webhook/events/${id}/replay`, {
+        method: "POST",
+        body: {},
+        token: getAccessToken()
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["webhook-events"] });
+      qc.invalidateQueries({ queryKey: ["webhook-event"] });
+    }
+  });
+}
+
+export function useReplayFailedWebhooks() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (eventIds: number[]) =>
+      apiRequest<{ attempted: number; succeeded: number; failed: number }>("/api/webhook/events/replay", {
+        method: "POST",
+        body: { event_ids: eventIds },
+        token: getAccessToken()
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["webhook-events"] });
+      qc.invalidateQueries({ queryKey: ["webhook-event"] });
+    }
+  });
+}
+
+export interface TestGoogleWebhookResult {
+  event_id: number | null;
+  name: string;
+  form_key: string;
+  public_id: string | null;
+  submission_id: number | null;
+  message: string;
+}
+
+export function useTestGoogleWebhook() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { name: string; form_key?: string }) =>
+      apiRequest<TestGoogleWebhookResult>("/api/webhook/google/test", {
+        method: "POST",
+        body,
+        token: getAccessToken()
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["webhook-events"] });
+      qc.invalidateQueries({ queryKey: ["submissions"] });
+    }
+  });
+}
+
 export function useCreateWindow() {
   const qc = useQueryClient();
   return useMutation({

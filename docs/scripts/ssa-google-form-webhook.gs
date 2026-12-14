@@ -1,19 +1,31 @@
 /**
  * Google Forms → SSA Acceleration webhook.
  *
- * Form: "NEW - 2027 SSA Spring Testing Request: Leadership Academies, Modified,
- * Tracks 1, 2, 3, and Traditional"
- *   https://docs.google.com/forms/d/1zvFBQ0jj18ltUMr43IhWcDYsFak3aJz5g12iWJaj5hw/edit
+ * The 2027 intake has two Google Forms. Both carry the same questions and item
+ * ids; only the calendar-type options differ (Track 4 Calendar Only lists
+ * "Track 4" alone). Install this script once per form, with its own
+ * SSA_FORM_KEY script property:
  *
- * ── Setup ───────────────────────────────────────────────────────────────────
+ *   "2027 WCPSS SSA Spring Testing Request for Leadership Academies, Modified,
+ *    Traditional, and Tracks 1, 2, and 3 Calendars Only"
+ *     https://docs.google.com/forms/d/1U7UC3meZ4GaDNrBe5g4U7gjc5OLDTH1RcLs8Pwx883Y/edit
+ *     SSA_FORM_KEY = ssa-standard-2027
+ *
+ *   "2027 WCPSS SSA Spring Testing Request: Track 4 Calendar Only"
+ *     https://docs.google.com/forms/d/1bqDngQY_hUv31UkrwJ00GedQhvX6yL3C9x2tIX2RvrI/edit
+ *     SSA_FORM_KEY = ssa-track4-2027
+ *
+ * ── Setup (per form) ─────────────────────────────────────────────────────────
  * 1. Open the form → ⋮ (More) → Apps Script. Paste this file over Code.gs.
  * 2. Project Settings → Script properties, add:
  *      SSA_API_BASE_URL     https://<your-app>.azurewebsites.net   (or http://localhost:4000)
  *      SSA_WEBHOOK_SECRET   the value of GOOGLE_FORMS_WEBHOOK_SECRET in the app
- *      SSA_FORM_KEY         ssa-standard-2027   (the form_key registered in the app)
- * 3. Triggers (clock icon) → Add trigger → onFormSubmit → From form →
+ *      SSA_FORM_KEY         ssa-standard-2027 or ssa-track4-2027
+ * 3. Run logFormQuestions() once from the editor and confirm the printed item
+ *    ids match the FIELD_MAP below.
+ * 4. Triggers (clock icon) → Add trigger → onFormSubmit → From form →
  *    On form submit → Save. Approve the permission prompt.
- * 4. Submit the form once and check Executions; then look at Admin → Webhook Log.
+ * 5. Submit the form once and check Executions; then look at Admin → Webhook Log.
  *
  * ── What it sends ───────────────────────────────────────────────────────────
  * The API expects flat field names, not Google's question titles, so this
@@ -54,6 +66,11 @@ const CONFIG = {
  *   parent_name (section 1), email (form's collected-email field),
  *   request_area (section 9)
  * Acknowledgements (assessment / considerations) are not stored by the app.
+ *
+ * Verified against both 2027 forms (standard and Track 4): the item ids and
+ * titles are identical. The Track 4 form's calendar questions list only
+ * "Track 4", so calendar_type arrives as "Track 4" and the app assigns the
+ * Track 4 window.
  */
 const FIELD_MAP = [
   { title: 'Parent Name (First and Last)', field: 'parent_name', itemId: '1009165240' },
@@ -223,13 +240,15 @@ function logFormQuestions() {
  * submitting the form. Run from the editor after setting Script properties.
  */
 function testWebhook() {
+  // The Track 4 form's calendar question offers "Track 4" alone.
+  const calendarType = CONFIG.formKey === 'ssa-track4-2027' ? 'Track 4' : 'Traditional';
   const payload = {
     form_key: CONFIG.formKey,
     answers: [
       { label: 'parent_name', value: 'Test Parent' },
       { label: 'email', value: 'test.parent@example.com' },
       { label: 'school_name', value: 'Apex Elementary' },
-      { label: 'calendar_type', value: 'Traditional' },
+      { label: 'calendar_type', value: calendarType },
       { label: 'student_first_name', value: 'Test' },
       { label: 'student_last_name', value: 'Student' },
       { label: 'student_id', value: '4196783473' },

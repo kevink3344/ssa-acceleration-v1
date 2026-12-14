@@ -85,7 +85,7 @@ export function DashboardPage() {
               <b>Phase 1 — Schema &amp; auth</b>
               <span>Per-year windows, JWT sign-in, registration, approvals, audit trail</span>
             </li>
-            <li className="is-next">
+            <li className="is-done">
               <b>Phase 2 — Intake</b>
               <span>Google Forms webhook, school matching, duplicate and window flags</span>
             </li>

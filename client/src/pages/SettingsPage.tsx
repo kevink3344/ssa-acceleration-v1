@@ -9,6 +9,7 @@ import {
 } from "../api/hooks.js";
 import { FormAlert } from "../components/AuthLayout.js";
 import { StudentIdWebhookSection } from "../components/StudentIdWebhookSection.js";
+import { GoogleFormWebhookSection } from "../components/GoogleFormWebhookSection.js";
 import { UsersSection } from "../components/UsersSection.js";
 
 /** ISO timestamp -> value for <input type="datetime-local"> in local time. */
@@ -364,6 +365,7 @@ export function SettingsPage() {
         <UsersSection />
 
         <StudentIdWebhookSection />
+        <GoogleFormWebhookSection />
       </div>
     </>
   );

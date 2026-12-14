@@ -456,6 +456,56 @@ export function buildOpenApiDocument() {
           parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
           responses: { "200": { description: "Validation checks, newest first" } }
         }
+      },
+      "/api/webhook/google/test": {
+        post: {
+          tags: ["Admin"],
+          summary: "Send a sample webhook submission through the intake path",
+          security: [{ bearerAuth: [] }],
+          responses: { "201": { description: "Test submission accepted" }, "422": { description: "Validation failed" } }
+        }
+      },
+      "/api/webhook/events": {
+        get: {
+          tags: ["Admin"],
+          summary: "List inbound webhook attempts (newest first)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "status", in: "query", schema: { type: "string", enum: ["succeeded", "failed"] } },
+            { name: "form_id", in: "query", schema: { type: "integer" } },
+            { name: "from", in: "query", schema: { type: "string", format: "date-time" } },
+            { name: "to", in: "query", schema: { type: "string", format: "date-time" } },
+            { name: "limit", in: "query", schema: { type: "integer" } },
+            { name: "offset", in: "query", schema: { type: "integer" } }
+          ],
+          responses: { "200": { description: "Webhook events" } }
+        }
+      },
+      "/api/webhook/events/replay": {
+        post: {
+          tags: ["Admin"],
+          summary: "Replay several failed webhook events",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "Replay results" } }
+        }
+      },
+      "/api/webhook/events/{id}": {
+        get: {
+          tags: ["Admin"],
+          summary: "Get one webhook event including its raw payload",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          responses: { "200": { description: "Webhook event" } }
+        }
+      },
+      "/api/webhook/events/{id}/replay": {
+        post: {
+          tags: ["Admin"],
+          summary: "Replay one failed webhook event",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          responses: { "200": { description: "New event row" } }
+        }
       }
     },
     components: {
