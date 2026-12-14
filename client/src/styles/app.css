@@ -81,6 +81,21 @@ html::-webkit-scrollbar {
   background: #fff;
   color: var(--wcpss-primary-strong);
 }
+
+/* Nav links are anchors, so `.wcpss a` would otherwise paint them navy on the
+   navy sidebar. Keep the sidebar text light; the active item stays dark. */
+.side__nav a.side__link,
+.side__nav a.side__link:visited {
+  color: #dbe8f2;
+}
+.side__nav a.side__link:hover {
+  color: #fff;
+}
+.side__nav a.side__link.is-active,
+.side__nav a.side__link.is-active:visited,
+.side__nav a.side__link.is-active:hover {
+  color: var(--wcpss-primary-strong);
+}
 .side__link.is-disabled {
   opacity: 0.55;
   cursor: not-allowed;

@@ -4,9 +4,11 @@ import { logger } from "../config/logger.js";
 import { createSubmission } from "../services/intake.js";
 
 /**
- * Development-only sample data: 20 submissions for Apex Elementary across
- * Math and ELA, with a few outside the window, a duplicate pair, and a mix of
- * review states. Idempotent — skips everything when sample rows already exist.
+ * Development-only sample data: submissions for Apex Elementary plus a spread
+ * of other schools, across Math and ELA, with a few outside the window, a
+ * duplicate pair, and a mix of review states. Idempotent — each sample is
+ * skipped when a submission with the same email already exists, so re-running
+ * adds only the rows that are missing.
  *
  * Run with `npm run seed:demo -w server` (or `npm run seed:demo` at the root).
  */
@@ -26,6 +28,8 @@ interface SampleRow {
   permission: "yes" | "no" | null;
   placement?: string;
   notes?: string;
+  /** Canonical school name; defaults to Apex Elementary School. */
+  school?: string;
 }
 
 const SAMPLES: SampleRow[] = [
@@ -48,21 +52,27 @@ const SAMPLES: SampleRow[] = [
   { firstName: "Aiden", lastName: "Kowalski", grade: "2nd", studentId: "1054773", parent: "Ewa Kowalski", email: "ewa.kowalski@example.com", area: "Math", teacher: "Ms. Lopez", calendar: "Track 3", receivedAt: "2027-01-19T15:37:00Z", qualified: null, permission: null },
   { firstName: "Nia", lastName: "Robinson", grade: "7th", studentId: "1055021", parent: "Darnell Robinson", email: "darnell.robinson@example.com", area: "ELA", teacher: "Ms. Grant", calendar: "Traditional", receivedAt: "2027-01-20T12:11:00Z", qualified: "yes", permission: null, placement: "Grade 7 ELA — Ms. Grant" },
   { firstName: "Lucas", lastName: "Petrov", grade: "5th", studentId: "1055338", parent: "Irina Petrov", email: "irina.petrov@example.com", area: "Math", teacher: "Mr. Alvarez", calendar: "Traditional", receivedAt: "2027-01-21T18:29:00Z", qualified: null, permission: null },
-  { firstName: "Hannah", lastName: "Osei", grade: "4th", studentId: "1055904", parent: "Kwame Osei", email: "kwame.osei@example.com", area: "ELA", teacher: "Ms. Patterson", calendar: "Traditional", receivedAt: "2027-01-25T14:50:00Z", qualified: null, permission: null }
+  { firstName: "Hannah", lastName: "Osei", grade: "4th", studentId: "1055904", parent: "Kwame Osei", email: "kwame.osei@example.com", area: "ELA", teacher: "Ms. Patterson", calendar: "Traditional", receivedAt: "2027-01-25T14:50:00Z", qualified: null, permission: null },
+
+  // ---- Other schools, for comparing the grid across schools ----------------
+  { firstName: "Leah", lastName: "Whitaker", grade: "3rd", studentId: "1060114", parent: "Megan Whitaker", email: "megan.whitaker@example.com", area: "Math", teacher: "Ms. Holloway", calendar: "Traditional", receivedAt: "2027-01-06T13:35:00Z", qualified: "yes", permission: "yes", placement: "Grade 3 Math — Ms. Holloway", school: "Davis Drive Elementary School" },
+  { firstName: "Tomas", lastName: "Alvarez", grade: "5th", studentId: "1060487", parent: "Elena Alvarez", email: "elena.alvarez@example.com", area: "ELA", teacher: "Mr. Pruitt", calendar: "Track 1", receivedAt: "2027-01-08T16:12:00Z", qualified: null, permission: null, school: "Davis Drive Elementary School" },
+  { firstName: "Nora", lastName: "Sandoval", grade: "2nd", studentId: "1061029", parent: "Diego Sandoval", email: "diego.sandoval@example.com", area: "Math", teacher: "Ms. Frazier", calendar: "Traditional", receivedAt: "2027-01-09T12:48:00Z", qualified: "no", permission: null, notes: "Parent withdrew the request before testing.", school: "Cedar Fork Elementary School" },
+  { firstName: "Elias", lastName: "Brandt", grade: "6th", studentId: "1061533", parent: "Sabine Brandt", email: "sabine.brandt@example.com", area: "Math", teacher: "Mr. Hollis", calendar: "Traditional", receivedAt: "2027-01-12T14:05:00Z", qualified: "yes", permission: null, placement: "Grade 6 Math — Mr. Hollis", school: "Wake Forest Middle School" },
+  { firstName: "Amelia", lastName: "Cortez", grade: "4th", studentId: "1062076", parent: "Rosa Cortez", email: "rosa.cortez@example.com", area: "ELA", teacher: "Ms. Delgado", calendar: "Track 2", receivedAt: "2027-01-15T15:22:00Z", qualified: null, permission: null, school: "Wake Forest Elementary School" },
+  { firstName: "Jonah", lastName: "Pruitt", grade: "7th", studentId: "1062540", parent: "Carla Pruitt", email: "carla.pruitt@example.com", area: "ELA", teacher: "Ms. Okafor", calendar: "Traditional", receivedAt: "2027-01-18T11:57:00Z", qualified: "yes", permission: "yes", placement: "Grade 7 ELA — Ms. Okafor", school: "Wake Forest Middle School" },
+  { firstName: "Riley", lastName: "Nakamura", grade: "1st", studentId: "1063008", parent: "Ken Nakamura", email: "ken.nakamura@example.com", area: "Math", teacher: "Ms. Whitfield", calendar: "Modified", receivedAt: "2027-01-20T17:40:00Z", qualified: null, permission: null, school: "Holly Springs Elementary School" },
+  { firstName: "Destiny", lastName: "Coleman", grade: "5th", studentId: "1063455", parent: "Alicia Coleman", email: "alicia.coleman@example.com", area: "Math", teacher: "Mr. Simms", calendar: "Traditional", receivedAt: "2027-01-21T13:14:00Z", qualified: null, permission: null, school: "Holly Springs Elementary School" },
+  { firstName: "Omar", lastName: "Haddad", grade: "6th", studentId: "1063921", parent: "Layla Haddad", email: "layla.haddad@example.com", area: "ELA", teacher: "Ms. Barrett", calendar: "Traditional", receivedAt: "2027-01-24T19:03:00Z", qualified: null, permission: null, school: "Apex Friendship Middle School" },
+  { firstName: "Clara", lastName: "Bishop", grade: "3rd", studentId: "1064410", parent: "Nathan Bishop", email: "nathan.bishop@example.com", area: "ELA", teacher: "Ms. Reyes", calendar: "Track 3", receivedAt: "2027-01-27T15:26:00Z", qualified: null, permission: null, school: "Herbert Akins Road Elementary School" }
 ];
 
-export async function seedDemoData(): Promise<{ created: number; skipped: boolean }> {
-  const existing = await query<{ n: number }>(
-    `SELECT COUNT(*) AS n FROM dbo.submissions WHERE source = 'manual' AND email LIKE '%@example.com'`
+export async function seedDemoData(): Promise<{ created: number; skipped: number; missingSchools: string[] }> {
+  const schools = await query<{ id: number; name: string }>(
+    `SELECT id, name FROM dbo.schools WHERE is_active = 1`
   );
-  if ((existing.recordset[0]?.n ?? 0) > 0) {
-    return { created: 0, skipped: true };
-  }
-
-  const school = await query<{ id: number; name: string }>(
-    `SELECT id, name FROM dbo.schools WHERE name_normalized = 'apex elementary'`
-  );
-  const apex = school.recordset[0];
+  const byName = new Map(schools.recordset.map((s) => [s.name, s]));
+  const apex = byName.get("Apex Elementary School");
   if (!apex) throw new Error("Apex Elementary School is not in the schools table; run seed:schools first.");
 
   const admin = await query<{ id: number }>(
@@ -71,12 +81,32 @@ export async function seedDemoData(): Promise<{ created: number; skipped: boolea
   const adminId = admin.recordset[0]?.id ?? null;
 
   let created = 0;
+  let skipped = 0;
+  const missingSchools: string[] = [];
+
   for (const sample of SAMPLES) {
+    // Idempotent per sample: a re-run only adds the rows that are missing.
+    const existing = await query<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM dbo.submissions WHERE email = @email AND deleted_at IS NULL`,
+      { email: sample.email }
+    );
+    if ((existing.recordset[0]?.n ?? 0) > 0) {
+      skipped += 1;
+      continue;
+    }
+
+    const school = sample.school ? byName.get(sample.school) : apex;
+    if (!school) {
+      missingSchools.push(sample.school ?? "Apex Elementary School");
+      skipped += 1;
+      continue;
+    }
+
     const result = await createSubmission(
       {
         email: sample.email,
         parentName: sample.parent,
-        schoolName: apex.name,
+        schoolName: school.name,
         calendarType: sample.calendar,
         schoolLevel: Number.parseInt(sample.grade, 10) >= 6 ? "Middle School (6th grade - 7th Grade)" : "Elementary school (Kindergarten - 5th grade)",
         studentFirstName: sample.firstName,
@@ -89,9 +119,9 @@ export async function seedDemoData(): Promise<{ created: number; skipped: boolea
       {
         source: "manual",
         createdByUserId: adminId,
-        schoolId: apex.id,
+        schoolId: school.id,
         schoolMatchMethod: "manual",
-        schoolNameRaw: apex.name,
+        schoolNameRaw: school.name,
         receivedAt: new Date(sample.receivedAt)
       }
     );
@@ -121,12 +151,17 @@ export async function seedDemoData(): Promise<{ created: number; skipped: boolea
     }
     created += 1;
   }
-  return { created, skipped: false };
+  return { created, skipped, missingSchools };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   seedDemoData()
-    .then((result) => logger.info({ ...result, school: "Apex Elementary School" }, "Demo submissions seeded"))
+    .then((result) => {
+      if (result.missingSchools.length > 0) {
+        logger.warn({ missingSchools: result.missingSchools }, "Some sample schools are not in the schools table");
+      }
+      logger.info(result, "Demo submissions seeded");
+    })
     .catch((err) => {
       logger.error({ err }, "Demo seed failed");
       process.exitCode = 1;
