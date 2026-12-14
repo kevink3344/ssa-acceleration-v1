@@ -308,6 +308,25 @@ body {
   text-decoration: none;
 }
 
+/* Buttons rendered as links must keep the design-system button colours:
+   `.wcpss a` would otherwise turn the label navy on a navy fill. */
+.wcpss a.wcpss-btn,
+.wcpss a.wcpss-btn:hover,
+.wcpss a.wcpss-btn:visited,
+.wcpss a.wcpss-btn:focus {
+  color: #fff;
+  text-decoration: none;
+}
+.wcpss a.wcpss-btn--ghost,
+.wcpss a.wcpss-btn--ghost:hover,
+.wcpss a.wcpss-btn--ghost:visited,
+.wcpss a.wcpss-btn--ghost:focus {
+  color: var(--wcpss-primary-text);
+}
+.wcpss a.wcpss-btn--ghost:hover {
+  color: var(--wcpss-primary-strong);
+}
+
 .auth-loading {
   min-height: 100vh;
   display: grid;
@@ -381,6 +400,73 @@ body {
   .form-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ---- Student ID verification marks ------------------------------------- */
+.verified {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-left: 6px;
+  vertical-align: -3px;
+  color: #fff;
+  background: #1e9e3e;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.verified svg {
+  width: 11px;
+  height: 11px;
+  display: block;
+}
+.verified--invalid {
+  background: var(--wcpss-vacant-fg);
+}
+.verified--unknown {
+  background: #b9c3cc;
+}
+.verified--error {
+  background: #b3261e;
+}
+
+/* Compact square mark for dense table cells: tick when verified, outline
+   box when not yet checked, cross when the ID was not found. */
+.verified-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  margin-left: 5px;
+  vertical-align: -1px;
+  border-radius: 2px;
+  flex: 0 0 auto;
+}
+.verified-mark svg {
+  width: 9px;
+  height: 9px;
+  display: block;
+}
+.verified-mark.is-verified {
+  background: #1e9e3e;
+  color: #fff;
+}
+.verified-mark.is-invalid {
+  background: transparent;
+  border: 1.5px solid var(--wcpss-vacant-fg);
+  color: var(--wcpss-vacant-fg);
+}
+.verified-mark.is-error {
+  background: transparent;
+  border: 1.5px solid #b3261e;
+  color: #b3261e;
+}
+.verified-mark.is-unknown {
+  background: transparent;
+  border: 1.5px solid #c3ccd5;
+  color: transparent;
 }
 
 /* ---- Dashboard ---------------------------------------------------------- */

@@ -15,7 +15,7 @@ import {
   PermissionPill,
   QualifiedPill,
   StatusPill,
-  VerifiedBadge,
+  VerifiedMark,
   formatDate,
   rowClass
 } from "../components/SubmissionBadges.js";
@@ -261,7 +261,7 @@ export function SubmissionsPage() {
                 </td>
                 <td className="wcpss-mono">
                   {s.studentId}
-                  <VerifiedBadge submission={s} />
+                  <VerifiedMark submission={s} />
                 </td>
                 <td>{s.studentGradeLevel ?? "—"}</td>
                 <td>
