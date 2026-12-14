@@ -318,6 +318,7 @@ X-Webhook-Secret: <shared secret>
    - `canvasId` is stored on the submission (`student_canvas_id`) and shown in the drawer for cross-checking.
    - Timeout is **10 s** — observed round-trips are 1.1–2.1 s; the 10 s margin covers Power Automate cold starts and the 502 retry.
    - **Status 2026-12-13:** the flow's access token (`sig=`) stopped working; awaiting a replacement URL from staff. Until then the URL is left configured but validation results are treated as `error` → `unverified`. Intake is unaffected — validation is never on the critical path, and IDs can be re-checked from the drawer once the token is restored.
+   - **Planned change:** multiple endpoints (test + production), each with an active toggle, sent in parallel. See [multiple-webhooks.md](./multiple-webhooks.md); the merge rule (any Yes verifies vs. primary wins) is the open decision.
 4. **School resolution — gentle matching.** The Google Form uses a dropdown, but the form's list and the app's canonical list may drift, and staff may type a variant at registration. Resolution order:
    1. **School code** if the payload carries one (strongest, exact).
    2. **Exact normalized name** (`name_normalized`).
