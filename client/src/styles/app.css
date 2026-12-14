@@ -336,6 +336,16 @@ body {
   color: var(--wcpss-primary-strong);
 }
 
+/* The Add Submission control is a link, so the design system's link colour
+   would otherwise win over the button's white label on a navy fill. */
+.btn-add,
+.btn-add:visited,
+.btn-add:hover,
+.btn-add:focus {
+  color: #fff;
+  text-decoration: none;
+}
+
 .auth-loading {
   min-height: 100vh;
   display: grid;

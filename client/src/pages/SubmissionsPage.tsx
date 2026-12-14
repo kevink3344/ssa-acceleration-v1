@@ -188,7 +188,7 @@ export function SubmissionsPage() {
         >
           ⤓ CSV
         </button>
-        <a className="wcpss-btn" href="/submissions/new">
+        <a className="wcpss-btn btn-add" href="/submissions/new">
           + Add Submission
         </a>
       </div>

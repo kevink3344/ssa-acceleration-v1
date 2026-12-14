@@ -9,6 +9,7 @@ export function SignInPage() {
   const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -17,7 +18,7 @@ export function SignInPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await login(email, password);
+      await login(email, password, rememberMe);
       const from = (location.state as { from?: string } | null)?.from ?? "/dashboard";
       navigate(from, { replace: true });
     } catch (err) {
@@ -82,7 +83,15 @@ export function SignInPage() {
           <FieldError />
         </div>
         <div className="wcpss-row wcpss-row--between" style={{ marginTop: 12 }}>
-          <span />
+          <label className="wcpss-checkbox" htmlFor="rememberMe">
+            <input
+              id="rememberMe"
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+            />
+            Remember me
+          </label>
           <Link to="/forgot-password" style={{ fontSize: 12.5, fontWeight: 600 }}>
             Forgot password?
           </Link>

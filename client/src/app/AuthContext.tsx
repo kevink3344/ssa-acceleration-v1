@@ -19,7 +19,7 @@ export interface CurrentUser {
 interface AuthState {
   user: CurrentUser | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<CurrentUser>;
+  login: (email: string, password: string, rememberMe?: boolean) => Promise<CurrentUser>;
   logout: () => Promise<void>;
   isAdmin: boolean;
   isStaff: boolean;
@@ -67,10 +67,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [applySession, clearSession]);
 
   const login = useCallback(
-    async (email: string, password: string) => {
+    async (email: string, password: string, rememberMe?: boolean) => {
       const res = await apiRequest<{ accessToken: string; user: CurrentUser }>("/api/auth/login", {
         method: "POST",
-        body: { email, password }
+        body: { email, password, rememberMe: Boolean(rememberMe) }
       });
       applySession(res.accessToken, res.user);
       return res.user;

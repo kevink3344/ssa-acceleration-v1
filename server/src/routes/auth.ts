@@ -48,6 +48,16 @@ function refreshCookieOptions() {
   };
 }
 
+/**
+ * "Remember me" keeps the refresh cookie for the full refresh lifetime.
+ * Without it the cookie is a session cookie, so closing the browser signs the
+ * user out (the server-side token still expires on its own schedule).
+ */
+function refreshCookieOptionsFor(rememberMe: boolean | undefined) {
+  const options = refreshCookieOptions();
+  return rememberMe ? options : { ...options, maxAge: undefined };
+}
+
 function readCookie(req: Request, name: string): string | null {
   const header = req.header("cookie");
   if (!header) return null;
@@ -212,7 +222,7 @@ authRouter.get("/verify-email", async (req, res) => {
 // ---------------------------------------------------------------------------
 authRouter.post("/login", loginLimiter, validateBody(loginSchema), async (req, res, next) => {
   try {
-    const { email, password } = req.body as { email: string; password: string };
+    const { email, password, rememberMe } = req.body as { email: string; password: string; rememberMe?: boolean };
     const user = await findUserByEmailNormalized(email);
 
     // Same response for unknown email and wrong password.
@@ -240,7 +250,7 @@ authRouter.post("/login", loginLimiter, validateBody(loginSchema), async (req, r
 
     await recordLoginSuccess(user.id);
     const refresh = await issueRefreshToken(user.id);
-    res.cookie(REFRESH_COOKIE, refresh, refreshCookieOptions());
+    res.cookie(REFRESH_COOKIE, refresh, refreshCookieOptionsFor(rememberMe));
     const fresh = await findUserById(user.id);
     await audit(
       {

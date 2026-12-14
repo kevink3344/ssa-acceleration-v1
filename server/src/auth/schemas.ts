@@ -49,7 +49,8 @@ export const registerSchema = z.object({
 
 export const loginSchema = z.object({
   email: emailSchema,
-  password: z.string().min(1, "Enter your password").max(200)
+  password: z.string().min(1, "Enter your password").max(200),
+  rememberMe: z.boolean().optional()
 });
 
 export const verifyEmailSchema = z.object({ token: z.string().min(20).max(200) });
