@@ -267,12 +267,14 @@
   content: "";
   position: absolute;
   right: 14px;
+  top: 50%;
+  margin-top: -7px;
   pointer-events: none;
   width: 8px;
   height: 8px;
   border-right: 2px solid var(--wcpss-primary);
   border-bottom: 2px solid var(--wcpss-primary);
-  transform: rotate(45deg) translateY(-2px);
+  transform: rotate(45deg);
 }
 
 /* Search input with a leading icon slot. */

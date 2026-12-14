@@ -12,7 +12,8 @@ body {
 .app {
   display: grid;
   grid-template-columns: 232px 1fr;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   transition: grid-template-columns 0.18s ease;
 }
 .app.is-collapsed {
@@ -161,11 +162,14 @@ body {
 /* ---- App bar ------------------------------------------------------------ */
 .main {
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 .topbar-orange {
   height: 6px;
+  flex: 0 0 auto;
   background: var(--wcpss-accent);
 }
 .appbar {
@@ -173,6 +177,7 @@ body {
   align-items: center;
   gap: 16px;
   padding: 12px 26px;
+  flex: 0 0 auto;
   background: #fff;
   border-bottom: 1px solid var(--wcpss-line);
 }
@@ -194,6 +199,10 @@ body {
 }
 .page {
   padding: 22px 26px 40px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 .page-head {
   display: flex;
@@ -475,7 +484,7 @@ body {
   top: 0;
   right: 0;
   bottom: 0;
-  width: 480px;
+  width: var(--drawer-width, 480px);
   max-width: 92vw;
   background: #fff;
   border-left: 1px solid var(--wcpss-line);
@@ -492,6 +501,44 @@ body {
   to {
     transform: translateX(0);
   }
+}
+
+/* Grab handle on the left edge; drag to resize the panel. */
+.drawer__resizer {
+  position: absolute;
+  top: 0;
+  left: -4px;
+  bottom: 0;
+  width: 10px;
+  cursor: col-resize;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  touch-action: none;
+}
+.drawer__resizer::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  width: 3px;
+  height: 48px;
+  margin-top: -24px;
+  border-radius: 2px;
+  background: var(--wcpss-line);
+  transition: background 0.13s ease;
+}
+.drawer__resizer:hover::after,
+.drawer__resizer:focus-visible::after,
+.drawer.is-resizing .drawer__resizer::after {
+  background: var(--wcpss-primary);
+}
+.drawer.is-resizing {
+  animation: none;
+  user-select: none;
+}
+.drawer.is-resizing iframe {
+  pointer-events: none;
 }
 .drawer__head {
   padding: 16px 20px;

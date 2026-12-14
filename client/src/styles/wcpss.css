@@ -263,16 +263,20 @@
 /* Native select with the arrow replaced by a CSS chevron. */
 .wcpss-select-wrap { position: relative; display: inline-flex; align-items: center; }
 .wcpss-select { appearance: none; padding-right: 38px; cursor: pointer; min-width: 220px; }
+/* Chevron: the rotated square is positioned by its top-left corner, so centre
+   it with `top: 50%` and pull back half the 8px box plus the 2px borders. */
 .wcpss-select-wrap::after {
   content: "";
   position: absolute;
   right: 14px;
+  top: 50%;
+  margin-top: -7px;
   pointer-events: none;
   width: 8px;
   height: 8px;
   border-right: 2px solid var(--wcpss-primary);
   border-bottom: 2px solid var(--wcpss-primary);
-  transform: rotate(45deg) translateY(-2px);
+  transform: rotate(45deg);
 }
 
 /* Search input with a leading icon slot. */

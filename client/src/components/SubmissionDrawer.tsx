@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Submission, SubmissionComment, SubmissionUpdate } from "../api/submissions.js";
 import {
   useAddComment,
@@ -19,9 +19,26 @@ interface Props {
 
 const CALENDARS = ["Traditional", "Modified", "Leadership Academies", "Track 1", "Track 2", "Track 3", "Track 4"];
 
+const DRAWER_WIDTH_KEY = "ssa.drawer.width";
+const MIN_WIDTH = 360;
+const MAX_WIDTH = 1100;
+
+function readDrawerWidth(): number {
+  try {
+    const stored = Number(localStorage.getItem(DRAWER_WIDTH_KEY));
+    if (Number.isFinite(stored) && stored >= MIN_WIDTH) return Math.min(stored, MAX_WIDTH);
+  } catch {
+    // ignore storage failures
+  }
+  return 480;
+}
+
 /**
  * Slide-out review panel. Qualified and Parent permission start blank —
  * NULL means "not yet reviewed", never "No".
+ *
+ * The panel is resizable: drag the handle on its left edge (or focus it and
+ * use the arrow keys). The width is remembered across sessions.
  */
 export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
   const { user, isStaff } = useAuth();
@@ -34,6 +51,10 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
   const [form, setForm] = useState<FormState | null>(null);
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [width, setWidth] = useState(readDrawerWidth);
+  const [resizing, setResizing] = useState(false);
+  const resizingRef = useRef(false);
+  const widthRef = useRef(width);
 
   const submission = detail.data?.submission ?? null;
 
@@ -49,6 +70,51 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
+
+  function clampWidth(next: number): number {
+    const maxByViewport = Math.round(window.innerWidth * 0.92);
+    return Math.min(Math.max(next, MIN_WIDTH), Math.min(MAX_WIDTH, maxByViewport));
+  }
+
+  function persistWidth(next: number) {
+    try {
+      localStorage.setItem(DRAWER_WIDTH_KEY, String(next));
+    } catch {
+      // ignore storage failures
+    }
+  }
+
+  function startResize(e: React.PointerEvent<HTMLButtonElement>) {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    resizingRef.current = true;
+    setResizing(true);
+  }
+
+  function onResizeMove(e: React.PointerEvent<HTMLButtonElement>) {
+    if (!resizingRef.current) return;
+    const next = clampWidth(window.innerWidth - e.clientX);
+    widthRef.current = next;
+    setWidth(next);
+  }
+
+  function endResize(e: React.PointerEvent<HTMLButtonElement>) {
+    if (!resizingRef.current) return;
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    resizingRef.current = false;
+    setResizing(false);
+    persistWidth(widthRef.current);
+  }
+
+  function onResizeKey(e: React.KeyboardEvent<HTMLButtonElement>) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const delta = e.key === "ArrowLeft" ? 24 : -24;
+    const next = clampWidth(widthRef.current + delta);
+    widthRef.current = next;
+    setWidth(next);
+    persistWidth(next);
+  }
 
   async function save() {
     if (!submission || !form) return;
@@ -92,7 +158,23 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
   return (
     <>
       <div className="scrim is-open" onClick={onClose} aria-hidden="true" />
-      <aside className="drawer" aria-label="Submission detail" aria-hidden={false}>
+      <aside
+        className={resizing ? "drawer is-resizing" : "drawer"}
+        style={{ "--drawer-width": `${width}px` } as React.CSSProperties}
+        aria-label="Submission detail"
+        aria-hidden={false}
+      >
+        <button
+          type="button"
+          className="drawer__resizer"
+          aria-label="Resize detail panel"
+          title="Drag to resize (arrow keys also work)"
+          onPointerDown={startResize}
+          onPointerMove={onResizeMove}
+          onPointerUp={endResize}
+          onPointerCancel={endResize}
+          onKeyDown={onResizeKey}
+        />
         <div className="drawer__head">
           <div className="wcpss-row">
             {submission && (
