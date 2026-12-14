@@ -1,91 +1,81 @@
 import { query } from "../db/pool.js";
 import { logger } from "../config/logger.js";
-import { env } from "../config/env.js";
-import { decryptSecret } from "../auth/crypto.js";
 import { studentIdSamplePayload } from "../routes/settings.js";
+import { activeWebhooks, recordCheck, type WebhookConfig } from "./webhooks.js";
+
+export type CheckStatus = "verified" | "invalid" | "error";
+
+export interface EndpointResult {
+  webhookId: number;
+  webhookName: string;
+  status: CheckStatus;
+  canvasId: string | null;
+  latencyMs: number;
+  error: string | null;
+}
 
 export interface StudentIdValidation {
   status: "verified" | "invalid" | "unverified" | "error";
   canvasId: string | null;
   error: string | null;
   latencyMs: number;
+  results: EndpointResult[];
 }
 
-interface ValidationConfig {
-  url: string;
-  timeoutMs: number;
-  authHeader: string | null;
-  authValue: string | null;
-  samplePayload: Record<string, unknown>;
-}
+const DEFAULT_SAMPLE_PAYLOAD: Record<string, unknown> = { studentId: "4196783473" };
 
-async function readConfig(): Promise<ValidationConfig> {
-  const rows = await query<{ setting_key: string; setting_value: string | null }>(
-    `SELECT setting_key, setting_value FROM dbo.settings
-     WHERE setting_key IN ('student_id_webhook_url','student_id_timeout_ms','student_id_auth_header','student_id_auth_value')`
-  );
-  const map: Record<string, string | null> = {};
-  for (const row of rows.recordset) map[row.setting_key] = row.setting_value;
-
-  let authValue: string | null = null;
-  const stored = map["student_id_auth_value"];
-  if (stored) {
-    try {
-      authValue = decryptSecret(stored);
-    } catch (err) {
-      logger.error({ err }, "Could not decrypt student_id_auth_value");
-    }
+async function samplePayload(): Promise<Record<string, unknown>> {
+  try {
+    return await studentIdSamplePayload();
+  } catch {
+    return DEFAULT_SAMPLE_PAYLOAD;
   }
-  if (!authValue && env.STUDENT_ID_AUTH_VALUE) authValue = env.STUDENT_ID_AUTH_VALUE;
-
-  return {
-    url: (map["student_id_webhook_url"] ?? env.STUDENT_ID_WEBHOOK_URL ?? "").trim(),
-    timeoutMs: Number(map["student_id_timeout_ms"] ?? env.STUDENT_ID_TIMEOUT_MS),
-    authHeader: (map["student_id_auth_header"] ?? env.STUDENT_ID_AUTH_HEADER ?? "").trim() || null,
-    authValue,
-    samplePayload: await studentIdSamplePayload()
-  };
 }
 
 /**
- * Calls the SIS validation flow.
+ * Calls one endpoint.
  *
  * Contract (verified 2026-12-13): POST {"studentId":"<id>"} → 200
  * {"valid":"Yes"|"No","canvasId":"…"}. `valid` is a string; a missing
- * studentId returns 502, so anything other than a clean 200 with a Yes/No is
- * an error, never an invalid ID.
+ * studentId returns 502, so anything other than a clean 200 with a Yes/No is an
+ * error, never an invalid ID.
  */
-export async function validateStudentId(studentId: string): Promise<StudentIdValidation> {
-  const config = await readConfig();
-  if (!config.url) {
-    return { status: "unverified", canvasId: null, error: null, latencyMs: 0 };
-  }
-
+export async function callEndpoint(
+  hook: WebhookConfig,
+  studentId: string,
+  payload: Record<string, unknown> = DEFAULT_SAMPLE_PAYLOAD
+): Promise<EndpointResult> {
   const started = Date.now();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), config.timeoutMs);
+  const timer = setTimeout(() => controller.abort(), hook.timeoutMs);
   const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json" };
-  if (config.authHeader && config.authValue) headers[config.authHeader] = config.authValue;
+  if (hook.authValue) headers[hook.authHeader || "Authorization"] = hook.authValue;
+
+  const base = (result: Omit<EndpointResult, "webhookId" | "webhookName">): EndpointResult => ({
+    webhookId: hook.id,
+    webhookName: hook.name,
+    ...result
+  });
 
   try {
-    const response = await fetch(config.url, {
+    const response = await fetch(hook.url, {
       method: "POST",
       headers,
-      body: JSON.stringify({ ...config.samplePayload, studentId: String(studentId) }),
+      body: JSON.stringify({ ...payload, studentId: String(studentId) }),
       signal: controller.signal
     });
     const latencyMs = Date.now() - started;
     const text = await response.text();
 
     if (!response.ok) {
-      return { status: "error", canvasId: null, error: `HTTP ${response.status}`, latencyMs };
+      return base({ status: "error", canvasId: null, latencyMs, error: `HTTP ${response.status}` });
     }
 
     let parsed: { valid?: unknown; canvasId?: unknown; "canvasId:"?: unknown } | null = null;
     try {
       parsed = JSON.parse(text);
     } catch {
-      return { status: "error", canvasId: null, error: "Response was not JSON", latencyMs };
+      return base({ status: "error", canvasId: null, latencyMs, error: "Response was not JSON" });
     }
 
     const rawValid = String(parsed?.valid ?? "").trim().toLowerCase();
@@ -94,32 +84,122 @@ export async function validateStudentId(studentId: string): Promise<StudentIdVal
     const canvasId = canvasRaw === undefined || canvasRaw === null ? null : String(canvasRaw).trim() || null;
 
     if (rawValid === "yes" || rawValid === "true") {
-      return { status: "verified", canvasId, error: null, latencyMs };
+      return base({ status: "verified", canvasId, latencyMs, error: null });
     }
     if (rawValid === "no" || rawValid === "false") {
-      return { status: "invalid", canvasId, error: null, latencyMs };
+      return base({ status: "invalid", canvasId, latencyMs, error: null });
     }
-    return { status: "error", canvasId, error: `Unexpected valid value: ${String(parsed?.valid)}`, latencyMs };
+    return base({
+      status: "error",
+      canvasId,
+      latencyMs,
+      error: `Unexpected valid value: ${String(parsed?.valid)}`
+    });
   } catch (err) {
-    const latencyMs = Date.now() - started;
-    const message = err instanceof Error ? err.message : String(err);
-    return { status: "error", canvasId: null, error: message, latencyMs };
+    return base({
+      status: "error",
+      canvasId: null,
+      latencyMs: Date.now() - started,
+      error: err instanceof Error ? err.message : String(err)
+    });
   } finally {
     clearTimeout(timer);
   }
 }
 
 /**
- * Validates in the background so a slow SIS never delays intake. One retry,
- * then the submission keeps whatever status the last attempt produced.
+ * Merges endpoint answers (decision A): any Yes verifies, otherwise any No is
+ * invalid, otherwise the call failed. Disagreements stay in `results` so they
+ * can be shown rather than silently resolved.
+ */
+export function mergeResults(results: EndpointResult[]): Omit<StudentIdValidation, "results"> {
+  if (results.length === 0) {
+    return { status: "unverified", canvasId: null, error: null, latencyMs: 0 };
+  }
+  const latencyMs = Math.max(...results.map((r) => r.latencyMs));
+  const verified = results.find((r) => r.status === "verified");
+  if (verified) {
+    return { status: "verified", canvasId: verified.canvasId, error: null, latencyMs };
+  }
+  const invalid = results.find((r) => r.status === "invalid");
+  if (invalid) {
+    return { status: "invalid", canvasId: invalid.canvasId, error: null, latencyMs };
+  }
+  const firstError = results.find((r) => r.error);
+  return {
+    status: "error",
+    canvasId: null,
+    error: firstError?.error ?? "All endpoints failed",
+    latencyMs
+  };
+}
+
+/** Calls every active endpoint in parallel. One failure never fails the rest. */
+export async function validateStudentId(studentId: string): Promise<StudentIdValidation> {
+  const hooks = await activeWebhooks();
+  if (hooks.length === 0) {
+    return { status: "unverified", canvasId: null, error: null, latencyMs: 0, results: [] };
+  }
+  const payload = await samplePayload();
+  const settled = await Promise.allSettled(hooks.map((h) => callEndpoint(h, studentId, payload)));
+  const results: EndpointResult[] = settled.map((outcome, index) => {
+    const hook = hooks[index]!;
+    if (outcome.status === "fulfilled") return outcome.value;
+    return {
+      webhookId: hook.id,
+      webhookName: hook.name,
+      status: "error",
+      canvasId: null,
+      latencyMs: 0,
+      error: outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason)
+    };
+  });
+  return { ...mergeResults(results), results };
+}
+
+/** Stores one row per endpoint so a disagreement stays visible. */
+export async function recordChecks(submissionId: number, results: EndpointResult[]): Promise<void> {
+  for (const result of results) {
+    await query(
+      `
+      INSERT INTO dbo.student_id_checks (submission_id, webhook_id, webhook_name, status, canvas_id, latency_ms, error)
+      VALUES (@submissionId, @webhookId, @webhookName, @status, @canvasId, @latencyMs, @error)
+      `,
+      {
+        submissionId,
+        webhookId: result.webhookId > 0 ? result.webhookId : null,
+        webhookName: result.webhookName,
+        status: result.status,
+        canvasId: result.canvasId,
+        latencyMs: result.latencyMs,
+        error: result.error ? result.error.slice(0, 300) : null
+      }
+    ).catch((err) => logger.error({ err, submissionId }, "Could not record a Student ID check"));
+  }
+}
+
+/**
+ * Validates in the background so a slow endpoint never delays intake. One
+ * retry for the endpoints that errored, then the submission keeps the merged
+ * result and every endpoint's answer.
  */
 export function validateInBackground(submissionId: number, studentId: string): void {
   void (async () => {
-    let result = await validateStudentId(studentId);
-    if (result.status === "error") {
+    let validation = await validateStudentId(studentId);
+    const errored = validation.results.filter((r) => r.status === "error");
+    if (errored.length > 0) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
-      result = await validateStudentId(studentId);
+      const hooks = (await activeWebhooks()).filter((h) => errored.some((e) => e.webhookId === h.id));
+      const payload = await samplePayload();
+      const retried = await Promise.allSettled(hooks.map((h) => callEndpoint(h, studentId, payload)));
+      const retryResults = retried
+        .filter((o): o is PromiseFulfilledResult<EndpointResult> => o.status === "fulfilled")
+        .map((o) => o.value);
+      const merged = validation.results.map((r) => retryResults.find((n) => n.webhookId === r.webhookId) ?? r);
+      validation = { ...mergeResults(merged), results: merged };
     }
+
+    await recordChecks(submissionId, validation.results);
     await query(
       `
       UPDATE dbo.submissions
@@ -132,10 +212,12 @@ export function validateInBackground(submissionId: number, studentId: string): v
       `,
       {
         id: submissionId,
-        status: result.status,
-        canvasId: result.canvasId,
-        error: result.error ? result.error.slice(0, 300) : null
+        status: validation.status,
+        canvasId: validation.canvasId,
+        error: validation.error ? validation.error.slice(0, 300) : null
       }
     ).catch((err) => logger.error({ err, submissionId }, "Could not store Student ID validation result"));
   })();
 }
+
+export { recordCheck };

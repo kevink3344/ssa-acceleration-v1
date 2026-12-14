@@ -16,6 +16,7 @@ import { healthRouter } from "./routes/health.js";
 import { schoolMatchRouter } from "./routes/school-match.js";
 import { schoolsRouter } from "./routes/schools.js";
 import { settingsRouter } from "./routes/settings.js";
+import { webhooksRouter } from "./routes/student-id-webhooks.js";
 import { submissionsRouter } from "./routes/submissions.js";
 import { usersRouter } from "./routes/users.js";
 import { webhookRouter } from "./routes/webhook.js";
@@ -57,6 +58,7 @@ export function createApp(): Express {
   app.use("/api/school-match", schoolMatchRouter);
   app.use("/api/windows", windowsRouter);
   app.use("/api/users", usersRouter);
+  app.use("/api/settings/student-id-webhooks", webhooksRouter);
   app.use("/api/settings", settingsRouter);
   app.use("/api/audit", auditRouter);
   app.use("/api/submissions", submissionsRouter);

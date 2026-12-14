@@ -7,7 +7,7 @@ import type { Request } from "express";
 import { HttpError } from "../middleware/errors.js";
 import { pagination, parseIdParam, validateBody } from "../middleware/validate.js";
 import { createSubmission } from "../services/intake.js";
-import { validateInBackground, validateStudentId } from "../services/student-id.js";
+import { recordChecks, validateInBackground, validateStudentId } from "../services/student-id.js";
 import {
   commentSchema,
   manualSubmissionSchema,
@@ -567,6 +567,44 @@ submissionsRouter.patch("/:id", async (req, res, next) => {
 });
 
 // ---------------------------------------------------------------------------
+// GET /api/submissions/:id/checks — per-endpoint Student ID results
+// ---------------------------------------------------------------------------
+submissionsRouter.get("/:id/checks", async (req, res, next) => {
+  try {
+    const row = await loadSubmission(parseIdParam(req));
+    assertScope(row, req);
+    const checks = await query<{
+      id: number;
+      webhook_id: number | null;
+      webhook_name: string;
+      status: string;
+      canvas_id: string | null;
+      latency_ms: number | null;
+      error: string | null;
+      checked_at: Date;
+    }>(
+      `SELECT id, webhook_id, webhook_name, status, canvas_id, latency_ms, error, checked_at
+       FROM dbo.student_id_checks WHERE submission_id = @id ORDER BY checked_at DESC, id DESC`,
+      { id: row.id }
+    );
+    res.json({
+      checks: checks.recordset.map((c) => ({
+        id: c.id,
+        webhookId: c.webhook_id,
+        webhookName: c.webhook_name,
+        status: c.status,
+        canvasId: c.canvas_id,
+        latencyMs: c.latency_ms,
+        error: c.error,
+        checkedAt: c.checked_at.toISOString()
+      }))
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
 // POST /api/submissions/:id/comments
 // ---------------------------------------------------------------------------
 submissionsRouter.post("/:id/comments", validateBody(commentSchema), async (req, res, next) => {
@@ -624,7 +662,14 @@ submissionsRouter.post("/:id/verify-student-id", async (req, res, next) => {
         error: result.error ? result.error.slice(0, 300) : null
       }
     );
-    res.json({ status: result.status, canvasId: result.canvasId, latencyMs: result.latencyMs, error: result.error });
+    await recordChecks(row.id, result.results);
+    res.json({
+      status: result.status,
+      canvasId: result.canvasId,
+      latencyMs: result.latencyMs,
+      error: result.error,
+      results: result.results
+    });
   } catch (err) {
     next(err);
   }

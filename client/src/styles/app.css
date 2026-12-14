@@ -690,6 +690,35 @@ html::-webkit-scrollbar {
   color: var(--wcpss-muted);
 }
 
+/* Per-endpoint Student ID check results under the ID in the drawer. */
+.check-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  font-family: var(--wcpss-font-main);
+  font-size: 11.5px;
+}
+.check-status {
+  font-weight: 700;
+  text-transform: capitalize;
+}
+.check-status.is-verified {
+  color: #1e7a3d;
+}
+.check-status.is-invalid {
+  color: var(--wcpss-vacant-fg);
+}
+.check-status.is-error {
+  color: #b3261e;
+}
+
+/* Inactive rows in the webhook list read as muted but stay editable. */
+.wcpss-table tbody tr.is-muted td {
+  color: var(--wcpss-muted);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .drawer {
     animation: none;

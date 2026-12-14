@@ -151,6 +151,26 @@ export function useUpdateSubmission() {
   });
 }
 
+export function useSubmissionChecks(id: number | null) {
+  return useQuery({
+    queryKey: ["submission-checks", id],
+    queryFn: ({ signal }) =>
+      apiRequest<{
+        checks: Array<{
+          id: number;
+          webhookId: number | null;
+          webhookName: string;
+          status: "verified" | "invalid" | "error";
+          canvasId: string | null;
+          latencyMs: number | null;
+          error: string | null;
+          checkedAt: string;
+        }>;
+      }>(`/api/submissions/${id}/checks`, { signal, token: getAccessToken() }),
+    enabled: id !== null
+  });
+}
+
 export function useAddComment(submissionId: number) {
   const qc = useQueryClient();
   return useMutation({

@@ -169,6 +169,114 @@ export function useTestStudentId() {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Student ID webhooks (test + production endpoints, each with an active toggle)
+// ---------------------------------------------------------------------------
+
+export interface StudentIdWebhook {
+  id: number;
+  name: string;
+  url: string;
+  timeoutMs: number;
+  authHeader: string;
+  authValueSet: boolean;
+  isActive: boolean;
+  sortOrder: number;
+  lastCheckedAt: string | null;
+  lastCheckOk: boolean | null;
+  lastCheckStatus: number | null;
+  lastCheckMs: number | null;
+  updatedAt: string;
+}
+
+export interface WebhookInput {
+  name: string;
+  url: string;
+  timeoutMs: number;
+  authHeader?: string;
+  authValue?: string;
+  isActive?: boolean;
+}
+
+export function useStudentIdWebhooks() {
+  return useQuery({
+    queryKey: ["student-id-webhooks"],
+    queryFn: ({ signal }) =>
+      apiRequest<{ webhooks: StudentIdWebhook[]; activeCount: number }>("/api/settings/student-id-webhooks", {
+        signal,
+        token: getAccessToken()
+      })
+  });
+}
+
+export function useCreateWebhook() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: WebhookInput) =>
+      apiRequest<{ webhook: StudentIdWebhook }>("/api/settings/student-id-webhooks", {
+        method: "POST",
+        body,
+        token: getAccessToken()
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["student-id-webhooks"] })
+  });
+}
+
+export function useUpdateWebhook() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: Partial<WebhookInput> }) =>
+      apiRequest<{ webhook: StudentIdWebhook }>(`/api/settings/student-id-webhooks/${id}`, {
+        method: "PATCH",
+        body,
+        token: getAccessToken()
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["student-id-webhooks"] })
+  });
+}
+
+export function useDeleteWebhook() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiRequest(`/api/settings/student-id-webhooks/${id}`, { method: "DELETE", token: getAccessToken() }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["student-id-webhooks"] })
+  });
+}
+
+export interface WebhookCheckResult {
+  webhookId: number;
+  webhookName: string;
+  status: "verified" | "invalid" | "error";
+  canvasId: string | null;
+  latencyMs: number;
+  error: string | null;
+}
+
+export function useTestWebhook() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiRequest<{ webhook: StudentIdWebhook; result: WebhookCheckResult; request: unknown }>(
+        `/api/settings/student-id-webhooks/${id}/test`,
+        { method: "POST", body: {}, token: getAccessToken() }
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["student-id-webhooks"] })
+  });
+}
+
+export function useTestAllWebhooks() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiRequest<{ results: Array<WebhookCheckResult & { name: string }>; activeCount: number }>(
+        "/api/settings/student-id-webhooks/test-all",
+        { method: "POST", body: {}, token: getAccessToken() }
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["student-id-webhooks"] })
+  });
+}
+
 export function useCreateWindow() {
   const qc = useQueryClient();
   return useMutation({

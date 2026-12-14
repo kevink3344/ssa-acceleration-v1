@@ -3,6 +3,7 @@ import type { Submission, SubmissionComment, SubmissionUpdate } from "../api/sub
 import {
   useAddComment,
   useSubmission,
+  useSubmissionChecks,
   useUpdateSubmission,
   useVerifyStudentId
 } from "../api/submissions.js";
@@ -46,6 +47,7 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
   const update = useUpdateSubmission();
   const addComment = useAddComment(submissionId);
   const verify = useVerifyStudentId(submissionId);
+  const checks = useSubmissionChecks(submissionId);
   const schools = useSchools();
 
   const [form, setForm] = useState<FormState | null>(null);
@@ -215,6 +217,18 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                     <span className="wcpss-muted" style={{ marginLeft: 8, fontSize: 12 }}>
                       Canvas {submission.studentCanvasId}
                     </span>
+                  )}
+                  {checks.data && checks.data.checks.length > 0 && (
+                    <ul className="check-list">
+                      {latestChecks(checks.data.checks).map((c) => (
+                        <li key={c.id}>
+                          <span className="wcpss-muted">{c.webhookName}</span>{" "}
+                          <span className={`check-status is-${c.status}`}>{c.status}</span>{" "}
+                          <span className="wcpss-muted">{c.latencyMs ?? 0} ms</span>
+                          {c.error && <span className="wcpss-muted"> · {c.error}</span>}
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </dd>
                 <dt>Parent</dt>
@@ -514,8 +528,16 @@ function Field({ label, value, onChange }: { label: string; value: string; onCha
   );
 }
 
-function initials(name: string): string {
-  return name
+/** The newest check per endpoint, so the drawer shows the current answer. */
+function latestChecks<T extends { webhookName: string; checkedAt: string }>(checks: T[]): T[] {
+  const seen = new Map<string, T>();
+  for (const check of checks) {
+    if (!seen.has(check.webhookName)) seen.set(check.webhookName, check);
+  }
+  return Array.from(seen.values());
+}
+
+function initials(name: string): string {  return name
     .replace(/\(.*\)/, "")
     .trim()
     .split(/\s+/)
