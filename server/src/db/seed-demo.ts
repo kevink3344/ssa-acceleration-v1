@@ -78,7 +78,7 @@ export async function seedDemoData(): Promise<{ created: number; skipped: boolea
         parentName: sample.parent,
         schoolName: apex.name,
         calendarType: sample.calendar,
-        schoolLevel: Number.parseInt(sample.grade, 10) >= 6 ? "Middle School" : "Elementary",
+        schoolLevel: Number.parseInt(sample.grade, 10) >= 6 ? "Middle School (6th grade - 7th Grade)" : "Elementary school (Kindergarten - 5th grade)",
         studentFirstName: sample.firstName,
         studentLastName: sample.lastName,
         studentId: sample.studentId,

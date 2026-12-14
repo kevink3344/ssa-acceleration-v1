@@ -32,7 +32,7 @@ CREATE TABLE dbo.submissions (
   school_year           NVARCHAR(9)       NOT NULL,
   calendar_type         NVARCHAR(30)      NOT NULL,
   calendar_group        NVARCHAR(20)      NOT NULL CONSTRAINT DF_submissions_calgroup DEFAULT 'standard',
-  school_level          NVARCHAR(20)      NULL,
+  school_level          NVARCHAR(100)     NULL,
 
   student_first_name    NVARCHAR(100)     NOT NULL,
   student_last_name     NVARCHAR(100)     NOT NULL,
