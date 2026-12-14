@@ -19,6 +19,7 @@
     "test": "npm run test -w server && npm run test -w client",
     "migrate": "npm run migrate -w server",
     "seed:schools": "npm run seed:schools -w server",
+    "seed:demo": "npm run seed:demo -w server",
     "refresh:schools": "npm run refresh:schools -w server",
     "verify": "npm run typecheck && npm run lint && npm run test"
   },

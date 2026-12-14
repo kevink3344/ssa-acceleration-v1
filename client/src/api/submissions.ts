@@ -1,0 +1,230 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "./client.js";
+import { getAccessToken } from "../app/AuthContext.js";
+import type { School } from "./hooks.js";
+
+export interface Submission {
+  id: number;
+  publicId: string;
+  schoolId: number | null;
+  schoolName: string | null;
+  schoolNameRaw: string;
+  schoolMatchMethod: string;
+  schoolMatchConfidence: number | null;
+  schoolYear: string;
+  calendarType: string;
+  calendarGroup: "standard" | "track4";
+  schoolLevel: string | null;
+  studentFirstName: string;
+  studentLastName: string;
+  studentGradeLevel: string | null;
+  studentId: string;
+  studentCanvasId: string | null;
+  studentIdVerified: "verified" | "invalid" | "unverified" | "error";
+  studentIdCheckedAt: string | null;
+  studentIdCheckError: string | null;
+  parentName: string;
+  email: string;
+  requestArea: "Math" | "ELA";
+  homeroomTeacher: string | null;
+  isDuplicate: boolean;
+  duplicateOfId: number | null;
+  windowStatus: "within" | "outside";
+  receivedAt: string;
+  source: "google_form" | "manual";
+  qualified: "yes" | "no" | null;
+  qualifiedAt: string | null;
+  parentPermission: "yes" | "no" | null;
+  currentPlacement: string | null;
+  additionalInformation: string | null;
+  rowVersion: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SubmissionComment {
+  id: number;
+  userId: number | null;
+  author: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface SubmissionFilters {
+  schoolYear?: string;
+  schoolId?: string;
+  requestArea?: string;
+  calendarType?: string;
+  grade?: string;
+  q?: string;
+  qualified?: string;
+  flagged?: boolean;
+  duplicates?: boolean;
+  page?: number;
+  limit?: number;
+}
+
+function toQuery(filters: SubmissionFilters): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value === undefined || value === "" || value === false) continue;
+    params.set(key, String(value));
+  }
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+export function useSubmissions(filters: SubmissionFilters) {
+  return useQuery({
+    queryKey: ["submissions", filters],
+    queryFn: ({ signal }) =>
+      apiRequest<{ submissions: Submission[]; total: number; page: number; limit: number }>(
+        `/api/submissions${toQuery(filters)}`,
+        { signal, token: getAccessToken() }
+      ),
+    placeholderData: (prev) => prev
+  });
+}
+
+export function useSubmissionSummary(schoolYear?: string) {
+  return useQuery({
+    queryKey: ["submissions", "summary", schoolYear ?? "all"],
+    queryFn: ({ signal }) =>
+      apiRequest<{ total: number; qualified: number; awaiting: number; flagged: number; duplicates: number }>(
+        `/api/submissions/summary${schoolYear ? `?schoolYear=${encodeURIComponent(schoolYear)}` : ""}`,
+        { signal, token: getAccessToken() }
+      )
+  });
+}
+
+export function useSubmissionYears() {
+  return useQuery({
+    queryKey: ["submissions", "years"],
+    queryFn: ({ signal }) =>
+      apiRequest<{ years: string[] }>("/api/submissions/years", { signal, token: getAccessToken() })
+  });
+}
+
+export function useSubmission(id: number | null) {
+  return useQuery({
+    queryKey: ["submission", id],
+    queryFn: ({ signal }) =>
+      apiRequest<{ submission: Submission; comments: SubmissionComment[] }>(`/api/submissions/${id}`, {
+        signal,
+        token: getAccessToken()
+      }),
+    enabled: id !== null
+  });
+}
+
+export interface SubmissionUpdate {
+  rowVersion: string;
+  qualified?: "yes" | "no" | null;
+  parentPermission?: "yes" | "no" | null;
+  currentPlacement?: string | null;
+  additionalInformation?: string | null;
+  studentFirstName?: string;
+  studentLastName?: string;
+  studentGradeLevel?: string | null;
+  studentId?: string;
+  parentName?: string;
+  email?: string;
+  requestArea?: "Math" | "ELA";
+  homeroomTeacher?: string | null;
+  calendarType?: string;
+  schoolId?: number | null;
+}
+
+export function useUpdateSubmission() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: SubmissionUpdate }) =>
+      apiRequest<{ submission: Submission }>(`/api/submissions/${id}`, {
+        method: "PATCH",
+        body,
+        token: getAccessToken()
+      }),
+    onSuccess: (_data, variables) => {
+      qc.invalidateQueries({ queryKey: ["submissions"] });
+      qc.invalidateQueries({ queryKey: ["submission", variables.id] });
+    }
+  });
+}
+
+export function useAddComment(submissionId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: string) =>
+      apiRequest<{ comment: SubmissionComment }>(`/api/submissions/${submissionId}/comments`, {
+        method: "POST",
+        body: { body },
+        token: getAccessToken()
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["submission", submissionId] })
+  });
+}
+
+export function useVerifyStudentId(submissionId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiRequest<{ status: string; canvasId: string | null; latencyMs: number; error: string | null }>(
+        `/api/submissions/${submissionId}/verify-student-id`,
+        { method: "POST", body: {}, token: getAccessToken() }
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["submission", submissionId] });
+      qc.invalidateQueries({ queryKey: ["submissions"] });
+    }
+  });
+}
+
+export interface ManualSubmissionInput {
+  schoolId: number;
+  schoolYear: string;
+  calendarType: string;
+  schoolLevel?: string;
+  studentFirstName: string;
+  studentLastName: string;
+  studentGradeLevel?: string;
+  studentId: string;
+  parentName: string;
+  email: string;
+  requestArea: "Math" | "ELA";
+  homeroomTeacher?: string;
+}
+
+export function useCreateSubmission() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ManualSubmissionInput) =>
+      apiRequest<{ submission: Submission }>("/api/submissions", {
+        method: "POST",
+        body,
+        token: getAccessToken()
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["submissions"] });
+    }
+  });
+}
+
+/** Downloads the current filter as CSV (Excel-compatible, UTF-8 BOM). */
+export async function downloadCsv(filters: SubmissionFilters): Promise<void> {
+  // Same-origin: the dev server proxies /api to the API.
+  const response = await fetch(`/api/submissions/export.csv${toQuery(filters)}`, {
+    headers: { Authorization: `Bearer ${getAccessToken() ?? ""}` }
+  });
+  if (!response.ok) throw new Error(`Export failed (${response.status})`);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `ssa-submissions-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+export type { School };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { springLabel, windowStatus } from "./windows.js";
+import { springLabel, windowStatus } from "../services/windows.js";
 
 function row(overrides: Partial<Parameters<typeof windowStatus>[0]> = {}) {
   return {

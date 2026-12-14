@@ -1,0 +1,325 @@
+import { useMemo, useState } from "react";
+import { useAuth, isApiError } from "../app/AuthContext.js";
+import { useSchools, useWindows } from "../api/hooks.js";
+import {
+  downloadCsv,
+  useSubmissionSummary,
+  useSubmissionYears,
+  useSubmissions,
+  type Submission,
+  type SubmissionFilters
+} from "../api/submissions.js";
+import { FormAlert } from "../components/AuthLayout.js";
+import { SubmissionDrawer } from "../components/SubmissionDrawer.js";
+import {
+  PermissionPill,
+  QualifiedPill,
+  StatusPill,
+  VerifiedBadge,
+  formatDate,
+  rowClass
+} from "../components/SubmissionBadges.js";
+
+const CALENDAR_FILTERS = [
+  { value: "", label: "All calendars" },
+  { value: "traditional", label: "Traditional" },
+  { value: "track4", label: "Track 4" }
+];
+
+const STATUS_FILTERS = [
+  { value: "", label: "All" },
+  { value: "yes", label: "Qualified" },
+  { value: "pending", label: "Needs review" },
+  { value: "flagged", label: "Flagged" }
+];
+
+export function SubmissionsPage() {
+  const { user, isStaff } = useAuth();
+  const windows = useWindows();
+  const years = useSubmissionYears();
+  const schools = useSchools();
+
+  const activeYear = windows.data?.active?.schoolYear ?? "";
+  const [year, setYear] = useState<string>("");
+  const [schoolId, setSchoolId] = useState<string>(user?.schoolId ? String(user.schoolId) : "");
+  const [area, setArea] = useState<string>("");
+  const [calendar, setCalendar] = useState<string>("");
+  const [grade, setGrade] = useState<string>("");
+  const [status, setStatus] = useState<string>("");
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const effectiveYear = year || activeYear || (years.data?.years[0] ?? "");
+  const summary = useSubmissionSummary(effectiveYear || undefined);
+
+  const filters: SubmissionFilters = useMemo(
+    () => ({
+      schoolYear: effectiveYear || undefined,
+      schoolId: schoolId || undefined,
+      requestArea: area || undefined,
+      calendarType: calendar || undefined,
+      grade: grade || undefined,
+      q: query || undefined,
+      qualified: status === "yes" || status === "pending" ? status : undefined,
+      flagged: status === "flagged" ? true : undefined,
+      page,
+      limit: 25
+    }),
+    [effectiveYear, schoolId, area, calendar, grade, query, status, page]
+  );
+
+  const list = useSubmissions(filters);
+  const totalPages = list.data ? Math.max(1, Math.ceil(list.data.total / list.data.limit)) : 1;
+  const yearOptions = Array.from(new Set([activeYear, ...(years.data?.years ?? [])].filter(Boolean)));
+
+  function resetToFirstPage<T>(setter: (v: T) => void) {
+    return (value: T) => {
+      setter(value);
+      setPage(1);
+    };
+  }
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>Submissions</h1>
+          <div className="lede">
+            {user?.role === "school_staff"
+              ? `${user.schoolName ?? "Your school"} · requests for your school only`
+              : "Every school · filter by school, calendar, and review status"}
+          </div>
+        </div>
+      </div>
+
+      {notice && (
+        <div style={{ marginBottom: 12 }}>
+          <FormAlert tone="success">{notice}</FormAlert>
+        </div>
+      )}
+
+      <section className="wcpss-tiles" style={{ marginBottom: 16 }}>
+        <Tile value={summary.data?.total} label="Submissions" sub={effectiveYear || "All years"} />
+        <Tile value={summary.data?.qualified} label="Qualified" sub="Marked Yes" />
+        <Tile value={summary.data?.awaiting} label="Awaiting review" sub="Qualified not set" />
+        <Tile value={summary.data?.flagged} label="Flagged" sub="Outside window or school unmatched" accent />
+      </section>
+
+      <div className="toolbar">
+        <div className="wcpss-select-wrap">
+          <select className="wcpss-select" style={{ minWidth: 150 }} value={effectiveYear} onChange={(e) => resetToFirstPage(setYear)(e.target.value)}>
+            {yearOptions.length === 0 && <option value="">No year yet</option>}
+            {yearOptions.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </div>
+        {isStaff && (
+          <div className="wcpss-select-wrap">
+            <select className="wcpss-select" style={{ minWidth: 200 }} value={schoolId} onChange={(e) => resetToFirstPage(setSchoolId)(e.target.value)}>
+              <option value="">All schools</option>
+              {(schools.data?.schools ?? []).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <div className="wcpss-select-wrap">
+          <select className="wcpss-select" style={{ minWidth: 140 }} value={area} onChange={(e) => resetToFirstPage(setArea)(e.target.value)}>
+            <option value="">All areas</option>
+            <option value="Math">Math</option>
+            <option value="ELA">ELA</option>
+          </select>
+        </div>
+        <div className="wcpss-select-wrap">
+          <select className="wcpss-select" style={{ minWidth: 150 }} value={calendar} onChange={(e) => resetToFirstPage(setCalendar)(e.target.value)}>
+            {CALENDAR_FILTERS.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="wcpss-select-wrap">
+          <select className="wcpss-select" style={{ minWidth: 120 }} value={grade} onChange={(e) => resetToFirstPage(setGrade)(e.target.value)}>
+            <option value="">All grades</option>
+            {["Kindergarten", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th"].map((g) => (
+              <option key={g} value={g}>
+                {g}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="wcpss-search">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            className="wcpss-input"
+            placeholder="Search student, parent, or ID…"
+            value={query}
+            onChange={(e) => resetToFirstPage(setQuery)(e.target.value)}
+          />
+        </div>
+        <div className="spacer" style={{ flex: 1 }} />
+        <div className="wcpss-segmented">
+          {STATUS_FILTERS.map((s) => (
+            <button key={s.value} className={status === s.value ? "is-active" : undefined} onClick={() => resetToFirstPage(setStatus)(s.value)}>
+              {s.label}
+            </button>
+          ))}
+        </div>
+        <button
+          className="wcpss-btn wcpss-btn--ghost"
+          onClick={async () => {
+            try {
+              await downloadCsv(filters);
+            } catch (err) {
+              setNotice(err instanceof Error ? err.message : "Export failed");
+            }
+          }}
+        >
+          ⤓ CSV
+        </button>
+        <a className="wcpss-btn" href="/submissions/new">
+          + Add Submission
+        </a>
+      </div>
+
+      <div className="wcpss-table-wrap">
+        <table className="wcpss-table wcpss-table--clickable">
+          <caption>
+            {list.data
+              ? `Showing ${list.data.submissions.length === 0 ? 0 : (list.data.page - 1) * list.data.limit + 1}–${
+                  (list.data.page - 1) * list.data.limit + list.data.submissions.length
+                } of ${list.data.total}`
+              : "Loading…"}
+            {effectiveYear ? ` · ${effectiveYear}` : ""}
+          </caption>
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Student ID</th>
+              <th>Grade</th>
+              <th>Calendar</th>
+              <th>Area</th>
+              {isStaff && <th>School</th>}
+              <th>Parent</th>
+              <th>Received</th>
+              <th>Status</th>
+              <th>Qualified</th>
+              <th>Permission</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.isLoading && (
+              <tr>
+                <td colSpan={isStaff ? 11 : 10} className="wcpss-table-empty">
+                  Loading submissions…
+                </td>
+              </tr>
+            )}
+            {list.error && (
+              <tr>
+                <td colSpan={isStaff ? 11 : 10} className="wcpss-table-empty">
+                  {isApiError(list.error) ? list.error.message : "Could not load submissions."}
+                </td>
+              </tr>
+            )}
+            {list.data?.submissions.length === 0 && (
+              <tr>
+                <td colSpan={isStaff ? 11 : 10} className="wcpss-table-empty">
+                  No submissions match these filters.
+                </td>
+              </tr>
+            )}
+            {list.data?.submissions.map((s: Submission) => (
+              <tr
+                key={s.id}
+                className={rowClass(s)}
+                tabIndex={0}
+                onClick={() => setSelected(s.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelected(s.id);
+                  }
+                }}
+              >
+                <td>
+                  <span className="wcpss-cell-title">
+                    {s.studentLastName}, {s.studentFirstName}
+                  </span>
+                  <span className="wcpss-cell-sub">{s.homeroomTeacher ?? "—"}</span>
+                </td>
+                <td className="wcpss-mono">
+                  {s.studentId}
+                  <VerifiedBadge submission={s} />
+                </td>
+                <td>{s.studentGradeLevel ?? "—"}</td>
+                <td>
+                  <span className="wcpss-pill wcpss-pill--neutral">{s.calendarType}</span>
+                </td>
+                <td>{s.requestArea}</td>
+                {isStaff && <td>{s.schoolName ?? <span className="wcpss-pill wcpss-pill--vacant">{s.schoolNameRaw}</span>}</td>}
+                <td>{s.parentName}</td>
+                <td className="wcpss-mono">{formatDate(s.receivedAt)}</td>
+                <td>
+                  <StatusPill submission={s} />
+                </td>
+                <td>
+                  <QualifiedPill value={s.qualified} />
+                </td>
+                <td>
+                  <PermissionPill value={s.parentPermission} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="wcpss-table-foot">
+          <span>
+            Rows per page: {list.data?.limit ?? 25}
+          </span>
+          <div className="wcpss-pager">
+            <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+              ‹
+            </button>
+            <button aria-current="page">{page}</button>
+            <span style={{ padding: "0 6px" }}>of {totalPages}</span>
+            <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+              ›
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {selected !== null && (
+        <SubmissionDrawer
+          submissionId={selected}
+          onClose={() => setSelected(null)}
+          onSaved={(message) => setNotice(message)}
+        />
+      )}
+    </>
+  );
+}
+
+function Tile({ value, label, sub, accent }: { value?: number; label: string; sub: string; accent?: boolean }) {
+  return (
+    <div className={accent ? "wcpss-tile wcpss-tile--accent" : "wcpss-tile"}>
+      <div className="wcpss-tile__main">
+        <span className="wcpss-tile__value">{value === undefined ? "—" : value.toLocaleString()}</span>
+        <span className="wcpss-tile__label">{label}</span>
+        <span className="wcpss-tile__sub">{sub}</span>
+      </div>
+    </div>
+  );
+}

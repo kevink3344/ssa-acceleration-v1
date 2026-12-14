@@ -385,7 +385,15 @@ Each phase ends with something demoable.
 
 ## 10. Google Apps Script (deliverable in Phase 2)
 
-Adapted from webhook.md §3 — same shape, flat SSA fields, `form_key` instead of numeric `form_id`, and `item_id` sent on every answer. The *School Name* question is a **dropdown**, so its answer is already canonical; the matcher in §6.4 exists for drift between the form's list and the app's list. Stored at `docs/plans/apps-script-ssa.js` with a setup checklist (trigger, secret, URL).
+Written and ready: [`docs/scripts/ssa-google-form-webhook.gs`](../scripts/ssa-google-form-webhook.gs)
+with setup notes in [`docs/scripts/README.md`](../scripts/README.md). It maps the live
+2027 form's questions (including the elementary/middle branches) to the API's flat field
+names, sends Google's `item_id` so retitles do not break the mapping, and reads its URL,
+secret, and form key from Script properties.
+
+The form's school dropdowns were built from a shorter list than `docs/data/wcpss-schools.csv`
+(114 elementary vs 124; 41 middle vs 39), so values differ mostly by a trailing "School".
+The school matcher in §6.4 handles this; regenerating the dropdowns from the CSV removes it.
 
 ---
 

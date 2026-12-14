@@ -1,0 +1,443 @@
+import { useEffect, useState } from "react";
+import type { Submission, SubmissionComment, SubmissionUpdate } from "../api/submissions.js";
+import {
+  useAddComment,
+  useSubmission,
+  useUpdateSubmission,
+  useVerifyStudentId
+} from "../api/submissions.js";
+import { useSchools } from "../api/hooks.js";
+import { useAuth, isApiError } from "../app/AuthContext.js";
+import { FormAlert } from "./AuthLayout.js";
+import { VerifiedBadge, formatDateTime } from "./SubmissionBadges.js";
+
+interface Props {
+  submissionId: number;
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}
+
+const CALENDARS = ["Traditional", "Modified", "Leadership Academies", "Track 1", "Track 2", "Track 3", "Track 4"];
+
+/**
+ * Slide-out review panel. Qualified and Parent permission start blank —
+ * NULL means "not yet reviewed", never "No".
+ */
+export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
+  const { user, isStaff } = useAuth();
+  const detail = useSubmission(submissionId);
+  const update = useUpdateSubmission();
+  const addComment = useAddComment(submissionId);
+  const verify = useVerifyStudentId(submissionId);
+  const schools = useSchools();
+
+  const [form, setForm] = useState<FormState | null>(null);
+  const [comment, setComment] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const submission = detail.data?.submission ?? null;
+
+  useEffect(() => {
+    if (submission) setForm(fromSubmission(submission));
+  }, [submission]);
+
+  // Esc closes the panel.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  async function save() {
+    if (!submission || !form) return;
+    setError(null);
+    const body: SubmissionUpdate = {
+      rowVersion: submission.rowVersion,
+      qualified: form.qualified,
+      parentPermission: form.parentPermission,
+      currentPlacement: form.currentPlacement || null,
+      additionalInformation: form.additionalInformation || null
+    };
+    if (isStaff) {
+      Object.assign(body, {
+        studentFirstName: form.studentFirstName,
+        studentLastName: form.studentLastName,
+        studentGradeLevel: form.studentGradeLevel || null,
+        studentId: form.studentId,
+        parentName: form.parentName,
+        email: form.email,
+        requestArea: form.requestArea,
+        homeroomTeacher: form.homeroomTeacher || null,
+        calendarType: form.calendarType,
+        schoolId: form.schoolId ? Number(form.schoolId) : null
+      });
+    }
+    try {
+      await update.mutateAsync({ id: submission.id, body });
+      onSaved(`Saved ${submission.publicId}`);
+      onClose();
+    } catch (err) {
+      setError(isApiError(err) ? err.message : "Could not save changes.");
+    }
+  }
+
+  async function postComment() {
+    if (!comment.trim()) return;
+    await addComment.mutateAsync(comment.trim());
+    setComment("");
+  }
+
+  return (
+    <>
+      <div className="scrim is-open" onClick={onClose} aria-hidden="true" />
+      <aside className="drawer" aria-label="Submission detail" aria-hidden={false}>
+        <div className="drawer__head">
+          <div className="wcpss-row">
+            {submission && (
+              <>
+                <span className="wcpss-pill wcpss-pill--neutral">{submission.requestArea}</span>
+                <span className="wcpss-mono" style={{ fontSize: 12, color: "var(--wcpss-muted)" }}>
+                  {submission.publicId}
+                </span>
+              </>
+            )}
+            <button className="drawer__close" onClick={onClose} aria-label="Close detail panel" title="Close (Esc)">
+              ×
+            </button>
+          </div>
+          <h2 style={{ marginTop: 8 }}>
+            {submission ? `${submission.studentFirstName} ${submission.studentLastName}` : "Loading…"}
+          </h2>
+          {submission && (
+            <div className="wcpss-muted" style={{ fontSize: 12.5 }}>
+              {submission.schoolName ?? submission.schoolNameRaw} · Grade {submission.studentGradeLevel ?? "—"} ·{" "}
+              {submission.calendarType}
+              {submission.homeroomTeacher ? ` · ${submission.homeroomTeacher}` : ""}
+            </div>
+          )}
+        </div>
+
+        <div className="drawer__body">
+          {detail.isLoading && <div className="wcpss-muted">Loading submission…</div>}
+          {detail.error && <FormAlert tone="error">{isApiError(detail.error) ? detail.error.message : "Could not load this submission."}</FormAlert>}
+
+          {submission && form && (
+            <>
+              <dl className="kv">
+                <dt>Student ID</dt>
+                <dd className="wcpss-mono">
+                  {submission.studentId} <VerifiedBadge submission={submission} />
+                  {submission.studentCanvasId && (
+                    <span className="wcpss-muted" style={{ marginLeft: 8, fontSize: 12 }}>
+                      Canvas {submission.studentCanvasId}
+                    </span>
+                  )}
+                </dd>
+                <dt>Parent</dt>
+                <dd>{submission.parentName}</dd>
+                <dt>Email</dt>
+                <dd>
+                  <a href={`mailto:${submission.email}`}>{submission.email}</a>
+                </dd>
+                <dt>Request area</dt>
+                <dd>{submission.requestArea}</dd>
+                <dt>School year</dt>
+                <dd>{submission.schoolYear}</dd>
+                <dt>Received</dt>
+                <dd>
+                  {formatDateTime(submission.receivedAt)}{" "}
+                  <span className="wcpss-muted">
+                    ({submission.source === "google_form" ? "Google Form" : "Manual"})
+                  </span>
+                </dd>
+                <dt>Window</dt>
+                <dd>
+                  {submission.windowStatus === "within" ? (
+                    <span className="wcpss-pill wcpss-pill--filled">Within window</span>
+                  ) : (
+                    <span className="wcpss-pill wcpss-pill--vacant">Outside window</span>
+                  )}
+                  {submission.isDuplicate && (
+                    <span className="wcpss-pill wcpss-pill--vacant" style={{ marginLeft: 6 }}>
+                      Duplicate
+                    </span>
+                  )}
+                </dd>
+                {submission.schoolId === null && (
+                  <>
+                    <dt>School name</dt>
+                    <dd className="wcpss-pill wcpss-pill--vacant">{submission.schoolNameRaw}</dd>
+                  </>
+                )}
+              </dl>
+
+              <div className="wcpss-row">
+                <button
+                  className="wcpss-btn wcpss-btn--ghost wcpss-btn--sm"
+                  onClick={() => verify.mutate()}
+                  disabled={verify.isPending}
+                >
+                  {verify.isPending ? "Checking…" : "Re-check Student ID"}
+                </button>
+                {verify.data && (
+                  <span
+                    className={
+                      verify.data.status === "verified"
+                        ? "wcpss-pill wcpss-pill--filled"
+                        : verify.data.status === "invalid"
+                          ? "wcpss-pill wcpss-pill--vacant"
+                          : "wcpss-pill wcpss-pill--neutral"
+                    }
+                  >
+                    {verify.data.status} · {verify.data.latencyMs} ms
+                  </span>
+                )}
+              </div>
+
+              <fieldset className="fieldset">
+                <legend>School staff review</legend>
+                <div className="wcpss-field">
+                  <label className="wcpss-label" htmlFor="qualified">
+                    Qualified
+                  </label>
+                  <div className="wcpss-select-wrap" style={{ display: "block" }}>
+                    <select
+                      id="qualified"
+                      className="wcpss-select"
+                      style={{ width: "100%" }}
+                      value={form.qualified ?? ""}
+                      onChange={(e) => setForm({ ...form, qualified: (e.target.value || null) as "yes" | "no" | null })}
+                    >
+                      <option value="">— Select —</option>
+                      <option value="yes">Yes</option>
+                      <option value="no">No</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="wcpss-field">
+                  <label className="wcpss-label" htmlFor="permission">
+                    Parent permission
+                  </label>
+                  <div className="wcpss-select-wrap" style={{ display: "block" }}>
+                    <select
+                      id="permission"
+                      className="wcpss-select"
+                      style={{ width: "100%" }}
+                      value={form.parentPermission ?? ""}
+                      onChange={(e) =>
+                        setForm({ ...form, parentPermission: (e.target.value || null) as "yes" | "no" | null })
+                      }
+                    >
+                      <option value="">— Select —</option>
+                      <option value="yes">Yes</option>
+                      <option value="no">No</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="wcpss-field">
+                  <label className="wcpss-label" htmlFor="placement">
+                    Current placement
+                  </label>
+                  <input
+                    id="placement"
+                    className="wcpss-input"
+                    value={form.currentPlacement}
+                    onChange={(e) => setForm({ ...form, currentPlacement: e.target.value })}
+                    placeholder="e.g. Grade 4 Math — Ms. Patterson"
+                  />
+                </div>
+                <div className="wcpss-field">
+                  <label className="wcpss-label" htmlFor="notes">
+                    Additional information
+                  </label>
+                  <textarea
+                    id="notes"
+                    className="wcpss-textarea"
+                    rows={3}
+                    value={form.additionalInformation}
+                    onChange={(e) => setForm({ ...form, additionalInformation: e.target.value })}
+                    placeholder="Notes about this student…"
+                  />
+                </div>
+              </fieldset>
+
+              {isStaff && (
+                <fieldset className="fieldset">
+                  <legend>Submission details (SSA staff)</legend>
+                  <div className="form-grid">
+                    <Field label="First name" value={form.studentFirstName} onChange={(v) => setForm({ ...form, studentFirstName: v })} />
+                    <Field label="Last name" value={form.studentLastName} onChange={(v) => setForm({ ...form, studentLastName: v })} />
+                    <Field label="Student ID" value={form.studentId} onChange={(v) => setForm({ ...form, studentId: v })} />
+                    <Field label="Grade" value={form.studentGradeLevel} onChange={(v) => setForm({ ...form, studentGradeLevel: v })} />
+                    <Field label="Parent name" value={form.parentName} onChange={(v) => setForm({ ...form, parentName: v })} />
+                    <Field label="Email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} />
+                    <Field label="Homeroom teacher" value={form.homeroomTeacher} onChange={(v) => setForm({ ...form, homeroomTeacher: v })} />
+                    <div className="wcpss-field">
+                      <span className="wcpss-label">Request area</span>
+                      <div className="wcpss-select-wrap" style={{ display: "block" }}>
+                        <select
+                          className="wcpss-select"
+                          style={{ width: "100%" }}
+                          value={form.requestArea}
+                          onChange={(e) => setForm({ ...form, requestArea: e.target.value as "Math" | "ELA" })}
+                        >
+                          <option value="Math">Math</option>
+                          <option value="ELA">ELA</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="wcpss-field">
+                      <span className="wcpss-label">Calendar type</span>
+                      <div className="wcpss-select-wrap" style={{ display: "block" }}>
+                        <select
+                          className="wcpss-select"
+                          style={{ width: "100%" }}
+                          value={form.calendarType}
+                          onChange={(e) => setForm({ ...form, calendarType: e.target.value })}
+                        >
+                          {CALENDARS.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <div className="wcpss-field">
+                      <span className="wcpss-label">School</span>
+                      <div className="wcpss-select-wrap" style={{ display: "block" }}>
+                        <select
+                          className="wcpss-select"
+                          style={{ width: "100%" }}
+                          value={form.schoolId}
+                          onChange={(e) => setForm({ ...form, schoolId: e.target.value })}
+                        >
+                          <option value="">— Not matched —</option>
+                          {(schools.data?.schools ?? []).map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                </fieldset>
+              )}
+
+              <div>
+                <div className="wcpss-section-title" style={{ marginTop: 0 }}>
+                  Activity &amp; comments
+                </div>
+                <div className="timeline">
+                  {detail.data?.comments.length === 0 && (
+                    <div className="wcpss-muted" style={{ fontSize: 12.5 }}>
+                      No comments yet.
+                    </div>
+                  )}
+                  {detail.data?.comments.map((c: SubmissionComment) => (
+                    <div className="tl-item" key={c.id}>
+                      <div className="tl-dot">{initials(c.author)}</div>
+                      <div className="tl-body">
+                        <div className="tl-meta">
+                          <b style={{ color: "var(--wcpss-ink-strong)" }}>{c.author}</b> · {formatDateTime(c.createdAt)}
+                        </div>
+                        <p>{c.body}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <textarea
+                  className="wcpss-textarea"
+                  rows={2}
+                  placeholder="Add a comment…"
+                  style={{ width: "100%" }}
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                />
+                <div className="wcpss-row" style={{ justifyContent: "flex-end", marginTop: 8 }}>
+                  <button
+                    className="wcpss-btn wcpss-btn--ghost wcpss-btn--sm"
+                    onClick={postComment}
+                    disabled={!comment.trim() || addComment.isPending}
+                  >
+                    {addComment.isPending ? "Posting…" : "Post comment"}
+                  </button>
+                </div>
+              </div>
+
+              {error && <FormAlert tone="error">{error}</FormAlert>}
+            </>
+          )}
+        </div>
+
+        <div className="drawer__foot">
+          <button className="wcpss-btn wcpss-btn--ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="wcpss-btn" onClick={save} disabled={!submission || update.isPending || !form}>
+            {update.isPending ? "Saving…" : "Save changes"}
+          </button>
+        </div>
+      </aside>
+      {user && <span className="wcpss-sr-only">Signed in as {user.email}</span>}
+    </>
+  );
+}
+
+interface FormState {
+  qualified: "yes" | "no" | null;
+  parentPermission: "yes" | "no" | null;
+  currentPlacement: string;
+  additionalInformation: string;
+  studentFirstName: string;
+  studentLastName: string;
+  studentGradeLevel: string;
+  studentId: string;
+  parentName: string;
+  email: string;
+  requestArea: "Math" | "ELA";
+  homeroomTeacher: string;
+  calendarType: string;
+  schoolId: string;
+}
+
+function fromSubmission(s: Submission): FormState {
+  return {
+    qualified: s.qualified,
+    parentPermission: s.parentPermission,
+    currentPlacement: s.currentPlacement ?? "",
+    additionalInformation: s.additionalInformation ?? "",
+    studentFirstName: s.studentFirstName,
+    studentLastName: s.studentLastName,
+    studentGradeLevel: s.studentGradeLevel ?? "",
+    studentId: s.studentId,
+    parentName: s.parentName,
+    email: s.email,
+    requestArea: s.requestArea,
+    homeroomTeacher: s.homeroomTeacher ?? "",
+    calendarType: s.calendarType,
+    schoolId: s.schoolId ? String(s.schoolId) : ""
+  };
+}
+
+function Field({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="wcpss-field">
+      <span className="wcpss-label">{label}</span>
+      <input className="wcpss-input" value={value} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+function initials(name: string): string {
+  return name
+    .replace(/\(.*\)/, "")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p.charAt(0).toUpperCase())
+    .join("");
+}

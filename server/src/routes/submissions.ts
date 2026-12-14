@@ -1,0 +1,631 @@
+import { Router } from "express";
+import { audit } from "../auth/audit.js";
+import { logger } from "../config/logger.js";
+import { query } from "../db/pool.js";
+import { clientIp, requireAuth, requireRole } from "../middleware/auth.js";
+import type { Request } from "express";
+import { HttpError } from "../middleware/errors.js";
+import { pagination, parseIdParam, validateBody } from "../middleware/validate.js";
+import { createSubmission } from "../services/intake.js";
+import { validateInBackground, validateStudentId } from "../services/student-id.js";
+import {
+  commentSchema,
+  manualSubmissionSchema,
+  schoolStaffUpdateSchema,
+  ssaStaffUpdateSchema,
+  type ManualSubmission
+} from "../services/submission-schemas.js";
+import { calendarGroup } from "../services/windows.js";
+
+export const submissionsRouter: Router = Router();
+
+submissionsRouter.use(requireAuth);
+
+interface SubmissionRow {
+  id: number;
+  public_id: string;
+  school_id: number | null;
+  school_name: string | null;
+  school_name_raw: string;
+  school_match_method: string;
+  school_match_confidence: number | null;
+  school_year: string;
+  calendar_type: string;
+  calendar_group: string;
+  school_level: string | null;
+  student_first_name: string;
+  student_last_name: string;
+  student_grade_level: string | null;
+  student_id: string;
+  student_canvas_id: string | null;
+  student_id_verified: string;
+  student_id_checked_at: Date | null;
+  student_id_check_error: string | null;
+  parent_name: string;
+  email: string;
+  request_area: string;
+  homeroom_teacher: string | null;
+  is_duplicate: boolean;
+  duplicate_of_id: number | null;
+  window_status: string;
+  received_at: Date;
+  source: string;
+  qualified: string | null;
+  qualified_at: Date | null;
+  parent_permission: string | null;
+  current_placement: string | null;
+  additional_information: string | null;
+  row_version: Buffer;
+  created_at: Date;
+  updated_at: Date;
+}
+
+const SELECT_SUBMISSION = `
+  SELECT s.*, sc.name AS school_name
+  FROM dbo.submissions s
+  LEFT JOIN dbo.schools sc ON sc.id = s.school_id
+`;
+
+function toApi(row: SubmissionRow) {
+  return {
+    id: row.id,
+    publicId: row.public_id,
+    schoolId: row.school_id,
+    schoolName: row.school_name,
+    schoolNameRaw: row.school_name_raw,
+    schoolMatchMethod: row.school_match_method,
+    schoolMatchConfidence: row.school_match_confidence === null ? null : Number(row.school_match_confidence),
+    schoolYear: row.school_year,
+    calendarType: row.calendar_type,
+    calendarGroup: row.calendar_group,
+    schoolLevel: row.school_level,
+    studentFirstName: row.student_first_name,
+    studentLastName: row.student_last_name,
+    studentGradeLevel: row.student_grade_level,
+    studentId: row.student_id,
+    studentCanvasId: row.student_canvas_id,
+    studentIdVerified: row.student_id_verified,
+    studentIdCheckedAt: row.student_id_checked_at?.toISOString() ?? null,
+    studentIdCheckError: row.student_id_check_error,
+    parentName: row.parent_name,
+    email: row.email,
+    requestArea: row.request_area,
+    homeroomTeacher: row.homeroom_teacher,
+    isDuplicate: row.is_duplicate,
+    duplicateOfId: row.duplicate_of_id,
+    windowStatus: row.window_status,
+    receivedAt: row.received_at.toISOString(),
+    source: row.source,
+    qualified: row.qualified,
+    qualifiedAt: row.qualified_at?.toISOString() ?? null,
+    parentPermission: row.parent_permission,
+    currentPlacement: row.current_placement,
+    additionalInformation: row.additional_information,
+    rowVersion: row.row_version.toString("base64"),
+    createdAt: row.created_at.toISOString(),
+    updatedAt: row.updated_at.toISOString()
+  };
+}
+
+export type SubmissionApi = ReturnType<typeof toApi>;
+
+async function loadSubmission(id: number): Promise<SubmissionRow> {
+  const result = await query<SubmissionRow>(`${SELECT_SUBMISSION} WHERE s.id = @id AND s.deleted_at IS NULL`, { id });
+  const row = result.recordset[0];
+  if (!row) throw new HttpError(404, "NOT_FOUND", "Submission not found.");
+  return row;
+}
+
+/** School staff may only touch their own school. */
+function assertScope(row: SubmissionRow, req: Request): void {
+  const auth = req.auth!;
+  if (auth.role === "school_staff" && row.school_id !== auth.schoolId) {
+    throw new HttpError(403, "OUT_OF_SCOPE", "You can only access your own school.");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// GET /api/submissions
+// ---------------------------------------------------------------------------
+submissionsRouter.get("/", async (req, res, next) => {
+  try {
+    const auth = req.auth!;
+    const { limit, offset } = pagination(req, 25, 100);
+    const where: string[] = ["s.deleted_at IS NULL"];
+    const params: Record<string, string | number | boolean> = {};
+
+    // School scoping is enforced here, not in the UI.
+    if (auth.role === "school_staff") {
+      where.push("s.school_id = @scopeSchool");
+      params["scopeSchool"] = auth.schoolId ?? -1;
+    } else if (typeof req.query["schoolId"] === "string" && req.query["schoolId"]) {
+      where.push("s.school_id = @schoolId");
+      params["schoolId"] = Number(req.query["schoolId"]);
+    }
+
+    if (typeof req.query["schoolYear"] === "string" && req.query["schoolYear"]) {
+      where.push("s.school_year = @schoolYear");
+      params["schoolYear"] = req.query["schoolYear"];
+    }
+    if (typeof req.query["requestArea"] === "string" && req.query["requestArea"]) {
+      where.push("s.request_area = @requestArea");
+      params["requestArea"] = req.query["requestArea"];
+    }
+    if (typeof req.query["calendarType"] === "string" && req.query["calendarType"]) {
+      const value = req.query["calendarType"];
+      if (value === "track4") where.push("s.calendar_group = 'track4'");
+      else if (value === "traditional") where.push("s.calendar_group = 'standard'");
+      else {
+        where.push("s.calendar_type = @calendarType");
+        params["calendarType"] = value;
+      }
+    }
+    if (typeof req.query["grade"] === "string" && req.query["grade"]) {
+      where.push("s.student_grade_level = @grade");
+      params["grade"] = req.query["grade"];
+    }
+    if (typeof req.query["windowStatus"] === "string" && req.query["windowStatus"]) {
+      where.push("s.window_status = @windowStatus");
+      params["windowStatus"] = req.query["windowStatus"];
+    }
+    if (req.query["flagged"] === "true") {
+      where.push("(s.window_status = 'outside' OR s.is_duplicate = 1 OR s.school_id IS NULL)");
+    }
+    if (req.query["duplicates"] === "true") where.push("s.is_duplicate = 1");
+    if (req.query["qualified"] === "yes") where.push("s.qualified = 'yes'");
+    if (req.query["qualified"] === "no") where.push("s.qualified = 'no'");
+    if (req.query["qualified"] === "pending") where.push("s.qualified IS NULL");
+    if (typeof req.query["q"] === "string" && req.query["q"].trim()) {
+      where.push(
+        "(s.student_first_name LIKE @q OR s.student_last_name LIKE @q OR s.student_id LIKE @q OR s.parent_name LIKE @q OR s.email LIKE @q OR s.public_id LIKE @q)"
+      );
+      params["q"] = `%${req.query["q"].trim()}%`;
+    }
+
+    const clause = where.join(" AND ");
+    const sortColumn =
+      req.query["sort"] === "student"
+        ? "s.student_last_name"
+        : req.query["sort"] === "school"
+          ? "sc.name"
+          : "s.received_at";
+    const direction = req.query["dir"] === "asc" ? "ASC" : "DESC";
+
+    const total = await query<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM dbo.submissions s LEFT JOIN dbo.schools sc ON sc.id = s.school_id WHERE ${clause}`,
+      params
+    );
+    const rows = await query<SubmissionRow>(
+      `${SELECT_SUBMISSION} WHERE ${clause} ORDER BY ${sortColumn} ${direction}, s.id DESC
+       OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`,
+      { ...params, offset, limit }
+    );
+
+    res.json({
+      submissions: rows.recordset.map(toApi),
+      total: total.recordset[0]?.n ?? 0,
+      page: Math.floor(offset / limit) + 1,
+      limit
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/submissions/summary — tiles for the grid header
+// ---------------------------------------------------------------------------
+submissionsRouter.get("/summary", async (req, res, next) => {
+  try {
+    const auth = req.auth!;
+    const schoolYear = typeof req.query["schoolYear"] === "string" ? req.query["schoolYear"] : null;
+    const params: Record<string, string | number> = {};
+    const where: string[] = ["deleted_at IS NULL"];
+    if (auth.role === "school_staff") {
+      where.push("school_id = @scopeSchool");
+      params["scopeSchool"] = auth.schoolId ?? -1;
+    }
+    if (schoolYear) {
+      where.push("school_year = @schoolYear");
+      params["schoolYear"] = schoolYear;
+    }
+    const clause = where.join(" AND ");
+    const result = await query<{
+      total: number;
+      qualified: number;
+      awaiting: number;
+      flagged: number;
+      duplicates: number;
+    }>(
+      `
+      SELECT COUNT(*) AS total,
+             SUM(CASE WHEN qualified = 'yes' THEN 1 ELSE 0 END) AS qualified,
+             SUM(CASE WHEN qualified IS NULL THEN 1 ELSE 0 END) AS awaiting,
+             SUM(CASE WHEN window_status = 'outside' OR school_id IS NULL THEN 1 ELSE 0 END) AS flagged,
+             SUM(CASE WHEN is_duplicate = 1 THEN 1 ELSE 0 END) AS duplicates
+      FROM dbo.submissions WHERE ${clause}
+      `,
+      params
+    );
+    const row = result.recordset[0];
+    res.json({
+      total: row?.total ?? 0,
+      qualified: row?.qualified ?? 0,
+      awaiting: row?.awaiting ?? 0,
+      flagged: row?.flagged ?? 0,
+      duplicates: row?.duplicates ?? 0
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/submissions/export.csv
+// ---------------------------------------------------------------------------
+function csvCell(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  const text = String(value);
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+submissionsRouter.get("/export.csv", async (req, res, next) => {
+  try {
+    const auth = req.auth!;
+    const params: Record<string, string | number> = {};
+    const where: string[] = ["s.deleted_at IS NULL"];
+    if (auth.role === "school_staff") {
+      where.push("s.school_id = @scopeSchool");
+      params["scopeSchool"] = auth.schoolId ?? -1;
+    }
+    if (typeof req.query["schoolYear"] === "string" && req.query["schoolYear"]) {
+      where.push("s.school_year = @schoolYear");
+      params["schoolYear"] = req.query["schoolYear"];
+    }
+    const rows = await query<SubmissionRow>(
+      `${SELECT_SUBMISSION} WHERE ${where.join(" AND ")} ORDER BY s.received_at DESC`
+    );
+
+    const header = [
+      "Public ID",
+      "School",
+      "School Year",
+      "Calendar",
+      "Grade",
+      "Student Last",
+      "Student First",
+      "Student ID",
+      "ID Verified",
+      "Parent",
+      "Email",
+      "Request Area",
+      "Homeroom",
+      "Received",
+      "Window",
+      "Duplicate",
+      "Qualified",
+      "Parent Permission",
+      "Current Placement",
+      "Additional Information"
+    ];
+    const lines = [header.map(csvCell).join(",")];
+    for (const row of rows.recordset) {
+      lines.push(
+        [
+          row.public_id,
+          row.school_name ?? row.school_name_raw,
+          row.school_year,
+          row.calendar_type,
+          row.student_grade_level,
+          row.student_last_name,
+          row.student_first_name,
+          row.student_id,
+          row.student_id_verified,
+          row.parent_name,
+          row.email,
+          row.request_area,
+          row.homeroom_teacher,
+          row.received_at.toISOString(),
+          row.window_status,
+          row.is_duplicate ? "yes" : "no",
+          row.qualified ?? "",
+          row.parent_permission ?? "",
+          row.current_placement,
+          row.additional_information
+        ]
+          .map(csvCell)
+          .join(",")
+      );
+    }
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="ssa-submissions-${stamp}.csv"`);
+    res.send("\uFEFF" + lines.join("\r\n"));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/submissions/years — years that have data (for the Spring selector)
+// ---------------------------------------------------------------------------
+submissionsRouter.get("/years", async (req, res, next) => {
+  try {
+    const auth = req.auth!;
+    const params: Record<string, number> = {};
+    let clause = "deleted_at IS NULL";
+    if (auth.role === "school_staff") {
+      clause += " AND school_id = @scopeSchool";
+      params["scopeSchool"] = auth.schoolId ?? -1;
+    }
+    const rows = await query<{ school_year: string }>(
+      `SELECT DISTINCT school_year FROM dbo.submissions WHERE ${clause} ORDER BY school_year DESC`,
+      params
+    );
+    res.json({ years: rows.recordset.map((r) => r.school_year) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// POST /api/submissions — manual entry (SSA staff, or school staff for their
+// own school)
+// ---------------------------------------------------------------------------
+submissionsRouter.post("/", requireRole("ssa_admin", "ssa_staff", "school_staff"), validateBody(manualSubmissionSchema), async (req, res, next) => {
+  try {
+    const body = req.body as ManualSubmission;
+    const auth = req.auth!;
+    if (auth.role === "school_staff" && body.schoolId !== auth.schoolId) {
+      throw new HttpError(403, "OUT_OF_SCOPE", "You can only add submissions for your own school.");
+    }
+    const school = await query<{ id: number; name: string }>(
+      `SELECT id, name FROM dbo.schools WHERE id = @id`,
+      { id: body.schoolId }
+    );
+    const schoolRow = school.recordset[0];
+    if (!schoolRow) throw new HttpError(422, "INVALID_SCHOOL", "Choose a school from the list.");
+
+    const result = await createSubmission(
+      {
+        email: body.email,
+        parentName: body.parentName,
+        schoolName: schoolRow.name,
+        calendarType: body.calendarType,
+        schoolLevel: body.schoolLevel ?? null,
+        studentFirstName: body.studentFirstName,
+        studentLastName: body.studentLastName,
+        studentId: body.studentId,
+        studentGradeLevel: body.studentGradeLevel ?? null,
+        homeroomTeacher: body.homeroomTeacher ?? null,
+        requestArea: body.requestArea
+      },
+      {
+        source: "manual",
+        createdByUserId: req.auth!.userId,
+        schoolId: schoolRow.id,
+        schoolMatchMethod: "manual",
+        schoolNameRaw: schoolRow.name
+      }
+    );
+
+    // Honour the year the staff member chose rather than the active year.
+    if (result.schoolYear !== body.schoolYear) {
+      await query(`UPDATE dbo.submissions SET school_year = @year WHERE id = @id`, {
+        id: result.id,
+        year: body.schoolYear
+      });
+    }
+
+    await audit(
+      {
+        actorUserId: req.auth!.userId,
+        actorLabel: req.auth!.email,
+        action: "submission.created",
+        entityType: "submission",
+        entityId: result.id,
+        after: { publicId: result.publicId, school: schoolRow.name, studentId: body.studentId },
+        ip: clientIp(req)
+      },
+      (err) => logger.error({ err }, "Audit write failed for manual submission")
+    );
+
+    const row = await loadSubmission(result.id);
+    res.status(201).json({ submission: toApi(row) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/submissions/:id
+// ---------------------------------------------------------------------------
+submissionsRouter.get("/:id", async (req, res, next) => {
+  try {
+    const row = await loadSubmission(parseIdParam(req));
+    assertScope(row, req);
+    const comments = await query<{
+      id: number;
+      user_id: number | null;
+      author_label: string;
+      body: string;
+      created_at: Date;
+    }>(
+      `SELECT id, user_id, author_label, body, created_at FROM dbo.submission_comments
+       WHERE submission_id = @id ORDER BY created_at ASC`,
+      { id: row.id }
+    );
+    res.json({
+      submission: toApi(row),
+      comments: comments.recordset.map((c) => ({
+        id: c.id,
+        userId: c.user_id,
+        author: c.author_label,
+        body: c.body,
+        createdAt: c.created_at.toISOString()
+      }))
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// PATCH /api/submissions/:id
+// ---------------------------------------------------------------------------
+submissionsRouter.patch("/:id", async (req, res, next) => {
+  try {
+    const auth = req.auth!;
+    const isSsa = auth.role === "ssa_admin" || auth.role === "ssa_staff";
+    const schema = isSsa ? ssaStaffUpdateSchema : schoolStaffUpdateSchema;
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      const details: Record<string, string> = {};
+      for (const issue of parsed.error.issues) details[issue.path.join(".") || "(root)"] ??= issue.message;
+      throw new HttpError(422, "VALIDATION_FAILED", "Please correct the highlighted fields.", details);
+    }
+    const body = parsed.data as Record<string, unknown>;
+
+    const before = await loadSubmission(parseIdParam(req));
+    assertScope(before, req);
+
+    if (before.row_version.toString("base64") !== body["rowVersion"]) {
+      throw new HttpError(409, "CONFLICT", "Someone else changed this record. Reload and try again.");
+    }
+
+    const sets: string[] = [];
+    const params: Record<string, string | number | null | Buffer> = { id: before.id };
+    const map: Array<[string, string, string]> = [
+      ["qualified", "qualified", "qualified"],
+      ["parentPermission", "parent_permission", "parentPermission"],
+      ["currentPlacement", "current_placement", "currentPlacement"],
+      ["additionalInformation", "additional_information", "additionalInformation"],
+      ["studentFirstName", "student_first_name", "studentFirstName"],
+      ["studentLastName", "student_last_name", "studentLastName"],
+      ["studentGradeLevel", "student_grade_level", "studentGradeLevel"],
+      ["studentId", "student_id", "studentId"],
+      ["parentName", "parent_name", "parentName"],
+      ["email", "email", "email"],
+      ["requestArea", "request_area", "requestArea"],
+      ["homeroomTeacher", "homeroom_teacher", "homeroomTeacher"],
+      ["calendarType", "calendar_type", "calendarType"],
+      ["schoolId", "school_id", "schoolId"]
+    ];
+    for (const [apiKey, column, param] of map) {
+      if (body[apiKey] === undefined) continue;
+      sets.push(`${column} = @${param}`);
+      params[param] = body[apiKey] as string | number | null;
+    }
+    if (body["calendarType"] !== undefined) {
+      sets.push("calendar_group = @calendarGroup");
+      params["calendarGroup"] = calendarGroup(String(body["calendarType"]));
+    }
+    if (body["qualified"] !== undefined) {
+      sets.push("qualified_at = CASE WHEN @qualified IS NULL THEN NULL ELSE SYSUTCDATETIME() END");
+      sets.push("qualified_by_user_id = CASE WHEN @qualified IS NULL THEN NULL ELSE @actor END");
+      params["actor"] = auth.userId;
+    }
+    if (body["studentId"] !== undefined && String(body["studentId"]) !== before.student_id) {
+      sets.push("student_id_verified = 'unverified'");
+      sets.push("student_canvas_id = NULL");
+      sets.push("student_id_checked_at = NULL");
+      sets.push("student_id_check_error = NULL");
+    }
+    if (sets.length === 0) throw new HttpError(422, "VALIDATION_FAILED", "Nothing to update.");
+    sets.push("updated_at = SYSUTCDATETIME()");
+
+    await query(`UPDATE dbo.submissions SET ${sets.join(", ")} WHERE id = @id`, params);
+    const after = await loadSubmission(before.id);
+
+    if (body["studentId"] !== undefined && after.student_id !== before.student_id) {
+      validateInBackground(after.id, after.student_id);
+    }
+
+    await audit(
+      {
+        actorUserId: auth.userId,
+        actorLabel: auth.email,
+        action: "submission.updated",
+        entityType: "submission",
+        entityId: before.id,
+        before: {
+          qualified: before.qualified,
+          parentPermission: before.parent_permission,
+          currentPlacement: before.current_placement,
+          additionalInformation: before.additional_information
+        },
+        after: body,
+        ip: clientIp(req)
+      },
+      (err) => logger.error({ err }, "Audit write failed for submission update")
+    );
+
+    res.json({ submission: toApi(after) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// POST /api/submissions/:id/comments
+// ---------------------------------------------------------------------------
+submissionsRouter.post("/:id/comments", validateBody(commentSchema), async (req, res, next) => {
+  try {
+    const auth = req.auth!;
+    const row = await loadSubmission(parseIdParam(req));
+    assertScope(row, req);
+    const { body } = req.body as { body: string };
+    const author = auth.schoolId && auth.role === "school_staff"
+      ? `${auth.firstName} ${auth.lastName}`
+      : `${auth.firstName} ${auth.lastName} (SSA)`;
+    const result = await query<{ id: number; created_at: Date }>(
+      `SET NOCOUNT ON;
+       DECLARE @out TABLE (id INT, created_at DATETIME2(3));
+       INSERT INTO dbo.submission_comments (submission_id, user_id, author_label, body)
+       OUTPUT INSERTED.id, INSERTED.created_at INTO @out (id, created_at)
+       VALUES (@submissionId, @userId, @author, @body);
+       SELECT id, created_at FROM @out;`,
+      { submissionId: row.id, userId: auth.userId, author, body }
+    );
+    const created = result.recordset[0];
+    res.status(201).json({
+      comment: {
+        id: created?.id,
+        userId: auth.userId,
+        author,
+        body,
+        createdAt: created?.created_at.toISOString() ?? new Date().toISOString()
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// POST /api/submissions/:id/verify-student-id — re-run validation now
+// ---------------------------------------------------------------------------
+submissionsRouter.post("/:id/verify-student-id", async (req, res, next) => {
+  try {
+    const row = await loadSubmission(parseIdParam(req));
+    assertScope(row, req);
+    const result = await validateStudentId(row.student_id);
+    await query(
+      `
+      UPDATE dbo.submissions
+      SET student_id_verified = @status, student_canvas_id = @canvasId,
+          student_id_checked_at = SYSUTCDATETIME(), student_id_check_error = @error, updated_at = SYSUTCDATETIME()
+      WHERE id = @id
+      `,
+      {
+        id: row.id,
+        status: result.status,
+        canvasId: result.canvasId,
+        error: result.error ? result.error.slice(0, 300) : null
+      }
+    );
+    res.json({ status: result.status, canvasId: result.canvasId, latencyMs: result.latencyMs, error: result.error });
+  } catch (err) {
+    next(err);
+  }
+});

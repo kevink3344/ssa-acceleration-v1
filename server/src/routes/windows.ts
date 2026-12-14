@@ -6,6 +6,7 @@ import { getPool, query } from "../db/pool.js";
 import { clientIp, requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/errors.js";
 import { parseIdParam, validateBody } from "../middleware/validate.js";
+import { springLabel, windowStatus } from "../services/windows.js";
 
 export const windowsRouter: Router = Router();
 
@@ -19,30 +20,6 @@ interface WindowRow {
   is_active: boolean;
   notes: string | null;
   updated_at: Date;
-}
-
-export type WindowStatus = "open" | "upcoming" | "closed";
-
-/**
- * Derived status for a year, evaluated against "now":
- *   open     — now is inside either window
- *   upcoming — the first window has not started yet
- *   closed   — every window has ended
- */
-export function windowStatus(row: WindowRow, now = new Date()): WindowStatus {
-  const t = now.getTime();
-  const standardOpen = row.standard_opens.getTime() <= t && t <= row.standard_closes.getTime();
-  const track4Open = row.track4_opens.getTime() <= t && t <= row.track4_closes.getTime();
-  if (standardOpen || track4Open) return "open";
-  const firstOpen = Math.min(row.standard_opens.getTime(), row.track4_opens.getTime());
-  if (t < firstOpen) return "upcoming";
-  return "closed";
-}
-
-/** "2026-2027" -> "Spring 2027" (the spring of the ending year). */
-export function springLabel(schoolYear: string): string {
-  const endYear = schoolYear.split("-")[1];
-  return endYear ? `Spring ${endYear}` : schoolYear;
 }
 
 function toApi(row: WindowRow, now = new Date()) {

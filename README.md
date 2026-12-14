@@ -17,6 +17,7 @@ qualification and parent permission, and track outcomes across school years.
 | [docs/plans/implementation-plan.md](docs/plans/implementation-plan.md) | Architecture, data model, API, business rules, phased delivery |
 | [docs/plans/webhook.md](docs/plans/webhook.md) | Google Forms webhook design |
 | [docs/plans/webhook-log.md](docs/plans/webhook-log.md) | Webhook log and replay design |
+| [docs/scripts/README.md](docs/scripts/README.md) | Google Forms → API Apps Script setup and field mapping |
 | [docs/data/wcpss-schools.csv](docs/data/wcpss-schools.csv) | Canonical WCPSS school list snapshot |
 
 ## Screens
@@ -79,11 +80,14 @@ shows it on screen, so you can confirm an address without a mail server.
 | `npm run lint` / `npm run typecheck` | ESLint 9 and `tsc` for both workspaces |
 | `npm run migrate` | Applies `server/migrations/*.sql`, recording each in `dbo.schema_migrations` |
 | `npm run seed:schools` | Upserts the school snapshot (never deletes; manual rows preserved) |
+| `npm run seed:demo` | Loads 20 sample Apex Elementary submissions for local UI work (skips if already present) |
 | `npm run refresh:schools` | Diffs the live ArcGIS feed against the database — report only |
 
 API endpoints available today: `GET /health`, `GET /api/openapi.json`, and Swagger UI at
-`/api/docs`. Staff sign-in, registration, approvals, per-year submission windows, settings, and
-the audit trail are live; the SPA shell renders a dashboard that reads `/health` live.
+`/api/docs`. Staff sign-in, registration, approvals, per-year submission windows, settings,
+the audit trail, submissions (list/detail/review/comments/CSV export), school matching, and
+the Google Forms intake webhook are live. The SPA has the dashboard, the submissions grid with
+its review drawer, add-submission, approvals, and settings screens.
 
 In Azure, set the same keys as App Service settings per slot (`staging` → test database,
 `production` → production database), using Key Vault references for secrets.

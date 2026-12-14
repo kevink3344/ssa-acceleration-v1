@@ -7,6 +7,8 @@ import { RegisterPage } from "../pages/RegisterPage.js";
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "../pages/PasswordPages.js";
 import { ApprovalsPage } from "../pages/ApprovalsPage.js";
 import { SettingsPage } from "../pages/SettingsPage.js";
+import { SubmissionsPage } from "../pages/SubmissionsPage.js";
+import { AddSubmissionPage } from "../pages/AddSubmissionPage.js";
 
 export function App() {
   return (
@@ -24,6 +26,8 @@ export function App() {
           <Route element={<AppShell />}>
             <Route index element={<Navigate to="/dashboard" replace />} />
             <Route path="dashboard" element={<DashboardPage />} />
+            <Route path="submissions" element={<SubmissionsPage />} />
+            <Route path="submissions/new" element={<AddSubmissionPage />} />
             <Route element={<RequireAdmin />}>
               <Route path="approvals" element={<ApprovalsPage />} />
               <Route path="settings" element={<SettingsPage />} />

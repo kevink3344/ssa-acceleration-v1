@@ -14,7 +14,7 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { to: "/dashboard", label: "Dashboard", icon: "▤", enabled: true },
-  { to: "/submissions", label: "Submissions", icon: "▦", enabled: false },
+  { to: "/submissions", label: "Submissions", icon: "▦", enabled: true },
   { to: "/reports", label: "Reports", icon: "◔", enabled: false },
   { to: "/webhook-log", label: "Webhook Log", icon: "⌗", enabled: false },
   { to: "/approvals", label: "Approvals", icon: "✓", enabled: true, adminOnly: true },
