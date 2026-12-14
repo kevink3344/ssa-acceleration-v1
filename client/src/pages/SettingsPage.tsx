@@ -9,6 +9,7 @@ import {
 } from "../api/hooks.js";
 import { FormAlert } from "../components/AuthLayout.js";
 import { StudentIdWebhookSection } from "../components/StudentIdWebhookSection.js";
+import { UsersSection } from "../components/UsersSection.js";
 
 /** ISO timestamp -> value for <input type="datetime-local"> in local time. */
 function toLocalInput(iso: string): string {
@@ -268,7 +269,7 @@ export function SettingsPage() {
       <div className="page-head">
         <div>
           <h1>Settings</h1>
-          <div className="lede">Administrator settings: submission windows and integrations.</div>
+          <div className="lede">Administrator settings: submission windows, users, and integrations.</div>
         </div>
       </div>
 
@@ -359,6 +360,8 @@ export function SettingsPage() {
 
         {editing && <WindowEditor window={editing} onClose={() => setEditing(null)} />}
         {adding && <AddYearForm onDone={() => setAdding(false)} />}
+
+        <UsersSection />
 
         <StudentIdWebhookSection />
       </div>

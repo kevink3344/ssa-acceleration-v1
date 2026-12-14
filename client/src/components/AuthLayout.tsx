@@ -15,7 +15,6 @@ export function AuthLayout({
   return (
     <div className="auth">
       <aside className="auth__aside">
-        <img src="/wcpss_logo.svg" alt="Wake County Public School System" />
         <div>
           <div className="wcpss-eyebrow" style={{ color: "#f0934a" }}>
             {eyebrow}
@@ -40,7 +39,10 @@ export function AuthLayout({
           Wake County Public School System · Office of Advanced Learning
         </div>
       </aside>
-      <div className="auth__form">{children}</div>
+      <div className="auth__form">
+        <img className="auth__logo" src="/wcpss_logo.svg" alt="Wake County Public School System" />
+        {children}
+      </div>
     </div>
   );
 }

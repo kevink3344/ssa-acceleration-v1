@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { X } from "lucide-react";
 import { isApiError } from "../app/AuthContext.js";
 import {
   useCreateWebhook,
@@ -199,7 +200,7 @@ function WebhookDrawer({ webhook, onClose }: DrawerProps) {
               </>
             )}
             <button className="drawer__close" onClick={onClose} aria-label="Close panel" title="Close (Esc)">
-              ×
+              <X size={18} aria-hidden="true" />
             </button>
           </div>
           <h2 style={{ marginTop: 8 }}>{webhook ? webhook.name : "New webhook"}</h2>

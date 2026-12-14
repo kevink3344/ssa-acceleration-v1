@@ -117,23 +117,27 @@
     if (!app || !toggle) return;
     if (side) side.id = 'app-side';
 
-    // Give every nav link a label + tooltip for the collapsed rail.
+    // Give every nav link a label + tooltip for the collapsed rail. The link
+    // text is already in the markup, so wrap the text nodes in .label rather
+    // than adding a second copy.
     document.querySelectorAll('.side__link').forEach(function (a) {
-      var icon = a.querySelector('.ico');
-      var count = a.querySelector('.count');
-      var text = a.textContent;
-      if (count) text = text.replace(count.textContent, '');
-      if (icon) text = text.replace(icon.textContent, '');
+      var text = '';
+      Array.prototype.slice.call(a.childNodes).forEach(function (node) {
+        if (node.nodeType === 3 && node.textContent.trim()) {
+          text += ' ' + node.textContent.trim();
+          if (!a.querySelector('.label')) {
+            var span = document.createElement('span');
+            span.className = 'label';
+            span.textContent = node.textContent.trim();
+            a.replaceChild(span, node);
+          } else {
+            a.removeChild(node);
+          }
+        }
+      });
       text = text.trim();
       a.setAttribute('data-tip', text);
       a.setAttribute('aria-label', text);
-      if (!a.querySelector('.label')) {
-        var span = document.createElement('span');
-        span.className = 'label';
-        span.textContent = text;
-        // Keep the count badge after the label.
-        if (count) a.insertBefore(span, count); else a.appendChild(span);
-      }
     });
 
     function setCollapsed(collapsed) {

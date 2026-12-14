@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
 import { useAuth, isApiError } from "../app/AuthContext.js";
 import { useSchools, useWindows } from "../api/hooks.js";
 import {
@@ -157,10 +158,7 @@ export function SubmissionsPage() {
           </select>
         </div>
         <div className="wcpss-search">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-          </svg>
+          <Search size={14} aria-hidden="true" />
           <input
             className="wcpss-input"
             placeholder="Search student, parent, or ID…"
@@ -186,7 +184,7 @@ export function SubmissionsPage() {
             }
           }}
         >
-          ⤓ CSV
+          <Download size={14} aria-hidden="true" /> CSV
         </button>
         <a className="wcpss-btn btn-add" href="/submissions/new">
           + Add Submission
@@ -289,13 +287,13 @@ export function SubmissionsPage() {
             Rows per page: {list.data?.limit ?? 25}
           </span>
           <div className="wcpss-pager">
-            <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
-              ‹
+            <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} aria-label="Previous page">
+              <ChevronLeft size={14} aria-hidden="true" />
             </button>
             <button aria-current="page">{page}</button>
             <span style={{ padding: "0 6px" }}>of {totalPages}</span>
-            <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-              ›
+            <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} aria-label="Next page">
+              <ChevronRight size={14} aria-hidden="true" />
             </button>
           </div>
         </div>

@@ -59,22 +59,53 @@ export interface UserRecord {
   createdAt: string;
 }
 
-export function useUsers(status?: string) {
+export interface UserQuery {
+  status?: string;
+  q?: string;
+  page?: number;
+  limit?: number;
+}
+
+export function usersQueryKey(query: UserQuery) {
+  return ["users", query.status ?? "all", query.q ?? "", query.page ?? 1, query.limit ?? 25] as const;
+}
+
+export function useUsers(query: UserQuery = {}) {
+  const params = new URLSearchParams();
+  if (query.status) params.set("status", query.status);
+  if (query.q) params.set("q", query.q);
+  if (query.page) params.set("page", String(query.page));
+  if (query.limit) params.set("limit", String(query.limit));
+  const qs = params.toString();
+
   return useQuery({
-    queryKey: ["users", status ?? "all"],
+    queryKey: usersQueryKey(query),
     queryFn: ({ signal }) =>
-      apiRequest<{ users: UserRecord[]; total: number }>(
-        `/api/users${status ? `?status=${encodeURIComponent(status)}` : ""}`,
+      apiRequest<{ users: UserRecord[]; total: number; page: number; limit: number }>(
+        `/api/users${qs ? `?${qs}` : ""}`,
         { signal, token: getAccessToken() }
-      )
+      ),
+    placeholderData: (prev) => prev
   });
+}
+
+export interface UserUpdate {
+  role?: Role;
+  schoolId?: number | null;
+  status?: "active" | "disabled";
+  firstName?: string;
+  lastName?: string;
 }
 
 export function useApproveUser() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) =>
-      apiRequest(`/api/users/${id}/approve`, { method: "POST", body: {}, token: getAccessToken() }),
+    mutationFn: ({ id, role, schoolId }: { id: number; role?: Role; schoolId?: number | null }) =>
+      apiRequest(`/api/users/${id}/approve`, {
+        method: "POST",
+        body: { role, schoolId },
+        token: getAccessToken()
+      }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["users"] })
   });
 }
@@ -84,6 +115,15 @@ export function useRejectUser() {
   return useMutation({
     mutationFn: ({ id, reason }: { id: number; reason?: string }) =>
       apiRequest(`/api/users/${id}/reject`, { method: "POST", body: { reason }, token: getAccessToken() }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["users"] })
+  });
+}
+
+export function useUpdateUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: UserUpdate }) =>
+      apiRequest(`/api/users/${id}`, { method: "PATCH", body, token: getAccessToken() }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["users"] })
   });
 }

@@ -25,6 +25,17 @@ describe("GET /health", () => {
     expect(res.headers["x-request-id"]).toBe("abcd1234efgh");
   });
 
+  it("is also served at /api/health for the SPA", async () => {
+    const res = await request(app).get("/api/health");
+    expect([200, 503]).toContain(res.status);
+    expect(res.body).toMatchObject({
+      status: expect.stringMatching(/^(ok|degraded)$/),
+      database: expect.stringMatching(/^(up|down|not_configured)$/)
+    });
+    expect(typeof res.body.version).toBe("string");
+    expect(typeof res.body.uptimeSeconds).toBe("number");
+  });
+
   it("returns a structured 404 for unknown routes", async () => {
     const res = await request(app).get("/api/does-not-exist");
     expect(res.status).toBe(404);

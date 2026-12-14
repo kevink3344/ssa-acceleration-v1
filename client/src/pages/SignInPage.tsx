@@ -100,8 +100,13 @@ export function SignInPage() {
           {submitting ? "Signing in…" : "Sign in"}
         </button>
         <div className="wcpss-notice" style={{ marginTop: 16, fontSize: 12 }}>
-          New school staff? <Link to="/register" style={{ fontWeight: 700 }}>Request access</Link> — an SSA
-          administrator must approve your account before you can view submissions.
+          <div>
+            New school staff?{" "}
+            <Link to="/register" style={{ fontWeight: 700 }}>
+              Request access
+            </Link>{" "}
+            — an SSA administrator must approve your account before you can view submissions.
+          </div>
         </div>
       </form>
     </AuthLayout>

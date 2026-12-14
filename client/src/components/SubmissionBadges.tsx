@@ -1,3 +1,4 @@
+import { Check, X } from "lucide-react";
 import type { Submission } from "../api/submissions.js";
 
 /** Filled green circle with a white check, or another state colour. */
@@ -18,9 +19,7 @@ export function VerifiedBadge({ submission }: { submission: Pick<Submission, "st
     : "";
   return (
     <span className={`verified ${tone}`} title={`${label}${when}`} aria-label={label} role="img">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M3.6 8.4 6.4 11.2 12.4 5" />
-      </svg>
+      <Check strokeWidth={3.2} aria-hidden="true" />
     </span>
   );
 }
@@ -46,16 +45,8 @@ export function VerifiedMark({ submission }: { submission: Pick<Submission, "stu
     : "";
   return (
     <span className={`verified-mark ${tone}`} title={`${label}${when}`} aria-label={label} role="img">
-      {state === "verified" && (
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M3.6 8.4 6.4 11.2 12.4 5" />
-        </svg>
-      )}
-      {state === "invalid" && (
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
-          <path d="M4.5 4.5 11.5 11.5M11.5 4.5 4.5 11.5" />
-        </svg>
-      )}
+      {state === "verified" && <Check strokeWidth={3.6} aria-hidden="true" />}
+      {state === "invalid" && <X strokeWidth={3} aria-hidden="true" />}
     </span>
   );
 }

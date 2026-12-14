@@ -51,7 +51,9 @@ export function createApp(): Express {
     })
   );
 
+  // Served at /health (probes) and /api/health (the SPA, via the dev proxy).
   app.use(healthRouter);
+  app.use("/api", healthRouter);
 
   app.use("/api/auth", authRouter);
   app.use("/api/schools", schoolsRouter);

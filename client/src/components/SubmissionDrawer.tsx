@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
 import type { Submission, SubmissionComment, SubmissionUpdate } from "../api/submissions.js";
 import {
   useAddComment,
@@ -123,8 +124,10 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
     setError(null);
     const body: SubmissionUpdate = {
       rowVersion: submission.rowVersion,
+      score: form.score.trim() || null,
       qualified: form.qualified,
       parentPermission: form.parentPermission,
+      ssaFolder: form.ssaFolder,
       currentPlacement: form.currentPlacement || null,
       additionalInformation: form.additionalInformation || null
     };
@@ -188,7 +191,7 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
               </>
             )}
             <button className="drawer__close" onClick={onClose} aria-label="Close detail panel" title="Close (Esc)">
-              ×
+              <X size={18} aria-hidden="true" />
             </button>
           </div>
           <h2 style={{ marginTop: 8 }}>
@@ -295,6 +298,19 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
               <fieldset className="fieldset">
                 <legend>School staff review</legend>
                 <div className="wcpss-field">
+                  <label className="wcpss-label" htmlFor="score">
+                    Score
+                  </label>
+                  <input
+                    id="score"
+                    className="wcpss-input"
+                    type="text"
+                    value={form.score}
+                    onChange={(e) => setForm({ ...form, score: e.target.value })}
+                    placeholder="e.g. 85"
+                  />
+                </div>
+                <div className="wcpss-field">
                   <label className="wcpss-label" htmlFor="qualified">
                     Qualified
                   </label>
@@ -314,7 +330,7 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                 </div>
                 <div className="wcpss-field">
                   <label className="wcpss-label" htmlFor="permission">
-                    Parent permission
+                    Printed parent permission letter
                   </label>
                   <div className="wcpss-select-wrap" style={{ display: "block" }}>
                     <select
@@ -333,8 +349,26 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                   </div>
                 </div>
                 <div className="wcpss-field">
+                  <label className="wcpss-label" htmlFor="ssa-folder">
+                    If the student qualified, did you receive written permission and created the grey SSA Folder?
+                  </label>
+                  <div className="wcpss-select-wrap" style={{ display: "block" }}>
+                    <select
+                      id="ssa-folder"
+                      className="wcpss-select"
+                      style={{ width: "100%" }}
+                      value={form.ssaFolder ?? ""}
+                      onChange={(e) => setForm({ ...form, ssaFolder: (e.target.value || null) as "yes" | "no" | null })}
+                    >
+                      <option value="">— Select —</option>
+                      <option value="yes">Yes</option>
+                      <option value="no">No</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="wcpss-field">
                   <label className="wcpss-label" htmlFor="placement">
-                    Current placement
+                    Next placement
                   </label>
                   <input
                     id="placement"
@@ -484,8 +518,10 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
 }
 
 interface FormState {
+  score: string;
   qualified: "yes" | "no" | null;
   parentPermission: "yes" | "no" | null;
+  ssaFolder: "yes" | "no" | null;
   currentPlacement: string;
   additionalInformation: string;
   studentFirstName: string;
@@ -502,8 +538,10 @@ interface FormState {
 
 function fromSubmission(s: Submission): FormState {
   return {
+    score: s.score ?? "",
     qualified: s.qualified,
     parentPermission: s.parentPermission,
+    ssaFolder: s.ssaFolder,
     currentPlacement: s.currentPlacement ?? "",
     additionalInformation: s.additionalInformation ?? "",
     studentFirstName: s.studentFirstName,

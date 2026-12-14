@@ -8,14 +8,14 @@ body {
   background: #f4f6f8;
 }
 
-/* The window scrollbar is hidden; the page still scrolls. Only the detail
-   drawer shows a scrollbar, because its body scrolls on its own. */
+/* The window scrollbar is the only page scrollbar and is always visible, so
+   the layout does not shift. While a detail panel is open it is hidden —
+   the panel scrolls its own body instead. */
 html {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  scrollbar-gutter: stable;
 }
-html::-webkit-scrollbar {
-  display: none;
+html:has(.drawer) {
+  overflow: hidden;
 }
 
 /* ---- App shell ---------------------------------------------------------- */
@@ -267,7 +267,7 @@ html::-webkit-scrollbar {
 .auth {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 1fr 460px;
+  grid-template-columns: 1fr 1fr;
   background: #fff;
 }
 .auth__aside {
@@ -290,9 +290,10 @@ html::-webkit-scrollbar {
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.05);
 }
-.auth__aside img {
+.auth__logo {
   height: 30px;
-  filter: brightness(0) invert(1);
+  margin-bottom: 28px;
+  align-self: flex-start;
 }
 .auth__aside h2 {
   font-size: 28px;
@@ -325,6 +326,8 @@ html::-webkit-scrollbar {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  background: #fff;
+  border-left: 1px solid var(--wcpss-line);
 }
 .auth__form .wcpss-input,
 .auth__form .wcpss-select {

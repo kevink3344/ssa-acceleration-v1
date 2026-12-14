@@ -50,9 +50,11 @@ interface SubmissionRow {
   window_status: string;
   received_at: Date;
   source: string;
+  score: string | null;
   qualified: string | null;
   qualified_at: Date | null;
   parent_permission: string | null;
+  ssa_folder: string | null;
   current_placement: string | null;
   additional_information: string | null;
   row_version: Buffer;
@@ -96,9 +98,11 @@ function toApi(row: SubmissionRow) {
     windowStatus: row.window_status,
     receivedAt: row.received_at.toISOString(),
     source: row.source,
+    score: row.score,
     qualified: row.qualified,
     qualifiedAt: row.qualified_at?.toISOString() ?? null,
     parentPermission: row.parent_permission,
+    ssaFolder: row.ssa_folder,
     currentPlacement: row.current_placement,
     additionalInformation: row.additional_information,
     rowVersion: row.row_version.toString("base64"),
@@ -303,9 +307,11 @@ submissionsRouter.get("/export.csv", async (req, res, next) => {
       "Received",
       "Window",
       "Duplicate",
+      "Score",
       "Qualified",
-      "Parent Permission",
-      "Current Placement",
+      "Printed Parent Permission Letter",
+      "SSA Folder",
+      "Next Placement",
       "Additional Information"
     ];
     const lines = [header.map(csvCell).join(",")];
@@ -328,8 +334,10 @@ submissionsRouter.get("/export.csv", async (req, res, next) => {
           row.received_at.toISOString(),
           row.window_status,
           row.is_duplicate ? "yes" : "no",
+          row.score,
           row.qualified ?? "",
           row.parent_permission ?? "",
+          row.ssa_folder ?? "",
           row.current_placement,
           row.additional_information
         ]
@@ -496,8 +504,10 @@ submissionsRouter.patch("/:id", async (req, res, next) => {
     const sets: string[] = [];
     const params: Record<string, string | number | null | Buffer> = { id: before.id };
     const map: Array<[string, string, string]> = [
+      ["score", "score", "score"],
       ["qualified", "qualified", "qualified"],
       ["parentPermission", "parent_permission", "parentPermission"],
+      ["ssaFolder", "ssa_folder", "ssaFolder"],
       ["currentPlacement", "current_placement", "currentPlacement"],
       ["additionalInformation", "additional_information", "additionalInformation"],
       ["studentFirstName", "student_first_name", "studentFirstName"],
@@ -549,8 +559,10 @@ submissionsRouter.patch("/:id", async (req, res, next) => {
         entityType: "submission",
         entityId: before.id,
         before: {
+          score: before.score,
           qualified: before.qualified,
           parentPermission: before.parent_permission,
+          ssaFolder: before.ssa_folder,
           currentPlacement: before.current_placement,
           additionalInformation: before.additional_information
         },

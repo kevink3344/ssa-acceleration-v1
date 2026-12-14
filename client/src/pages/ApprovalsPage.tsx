@@ -13,7 +13,7 @@ const TABS: Array<{ key: Tab; label: string }> = [
 
 export function ApprovalsPage() {
   const [tab, setTab] = useState<Tab>("pending_approval");
-  const users = useUsers(tab);
+  const users = useUsers({ status: tab });
   const approve = useApproveUser();
   const reject = useRejectUser();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -21,7 +21,7 @@ export function ApprovalsPage() {
   async function onApprove(id: number) {
     setActionError(null);
     try {
-      await approve.mutateAsync(id);
+      await approve.mutateAsync({ id });
     } catch (err) {
       setActionError(isApiError(err) ? err.message : "Could not approve this account.");
     }

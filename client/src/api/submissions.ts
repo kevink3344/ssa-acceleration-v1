@@ -32,9 +32,11 @@ export interface Submission {
   windowStatus: "within" | "outside";
   receivedAt: string;
   source: "google_form" | "manual";
+  score: string | null;
   qualified: "yes" | "no" | null;
   qualifiedAt: string | null;
   parentPermission: "yes" | "no" | null;
+  ssaFolder: "yes" | "no" | null;
   currentPlacement: string | null;
   additionalInformation: string | null;
   rowVersion: string;
@@ -119,8 +121,10 @@ export function useSubmission(id: number | null) {
 
 export interface SubmissionUpdate {
   rowVersion: string;
+  score?: string | null;
   qualified?: "yes" | "no" | null;
   parentPermission?: "yes" | "no" | null;
+  ssaFolder?: "yes" | "no" | null;
   currentPlacement?: string | null;
   additionalInformation?: string | null;
   studentFirstName?: string;

@@ -1,5 +1,17 @@
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
+import {
+  ArrowLeftRight,
+  CheckCircle2,
+  LayoutDashboard,
+  PanelLeft,
+  PieChart,
+  ScrollText,
+  Settings,
+  Table2,
+  Webhook,
+  type LucideIcon
+} from "lucide-react";
 import { useHealth } from "../api/useHealth.js";
 import { useWindows } from "../api/hooks.js";
 import { useAuth } from "./AuthContext.js";
@@ -7,20 +19,20 @@ import { useAuth } from "./AuthContext.js";
 interface NavItem {
   to: string;
   label: string;
-  icon: string;
+  icon: LucideIcon;
   enabled: boolean;
   adminOnly?: boolean;
 }
 
 const NAV: NavItem[] = [
-  { to: "/dashboard", label: "Dashboard", icon: "▤", enabled: true },
-  { to: "/submissions", label: "Submissions", icon: "▦", enabled: true },
-  { to: "/reports", label: "Reports", icon: "◔", enabled: false },
-  { to: "/webhook-log", label: "Webhook Log", icon: "⌗", enabled: false },
-  { to: "/approvals", label: "Approvals", icon: "✓", enabled: true, adminOnly: true },
-  { to: "/school-matching", label: "School Matching", icon: "⇄", enabled: false },
-  { to: "/settings", label: "Settings", icon: "⚙", enabled: true, adminOnly: true },
-  { to: "/audit", label: "Audit Trail", icon: "☰", enabled: false }
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, enabled: true },
+  { to: "/submissions", label: "Submissions", icon: Table2, enabled: true },
+  { to: "/reports", label: "Reports", icon: PieChart, enabled: false },
+  { to: "/webhook-log", label: "Webhook Log", icon: Webhook, enabled: false },
+  { to: "/approvals", label: "Approvals", icon: CheckCircle2, enabled: true, adminOnly: true },
+  { to: "/school-matching", label: "School Matching", icon: ArrowLeftRight, enabled: false },
+  { to: "/settings", label: "Settings", icon: Settings, enabled: true, adminOnly: true },
+  { to: "/audit", label: "Audit Trail", icon: ScrollText, enabled: false }
 ];
 
 const STORAGE_KEY = "ssa.sidebar.collapsed";
@@ -85,7 +97,7 @@ export function AppShell() {
                 aria-label={item.label}
               >
                 <span className="ico" aria-hidden="true">
-                  {item.icon}
+                  <item.icon size={16} strokeWidth={2} />
                 </span>
                 <span className="label">{item.label}</span>
               </NavLink>
@@ -98,7 +110,7 @@ export function AppShell() {
                 aria-disabled="true"
               >
                 <span className="ico" aria-hidden="true">
-                  {item.icon}
+                  <item.icon size={16} strokeWidth={2} />
                 </span>
                 <span className="label">{item.label}</span>
               </span>
@@ -124,18 +136,7 @@ export function AppShell() {
             title={collapsed ? "Expand menu" : "Collapse menu"}
             aria-label={collapsed ? "Expand menu" : "Collapse menu"}
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <rect x="3" y="4" width="18" height="16" rx="2" />
-              <path d="M9 4v16" />
-            </svg>
+            <PanelLeft size={17} aria-hidden="true" />
           </button>
           <div>
             <div className="appbar__crumb">SSA Acceleration</div>

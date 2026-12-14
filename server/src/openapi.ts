@@ -223,6 +223,208 @@ export function buildOpenApiDocument() {
           security: [{ bearerAuth: [] }],
           responses: { "200": { description: "Audit entries" } }
         }
+      },
+      "/api/submissions": {
+        get: {
+          tags: ["Submissions"],
+          summary: "List SSA requests",
+          description:
+            "School staff see only their own school's requests. SSA staff see every school and may filter by schoolId.",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "schoolYear", in: "query", schema: { type: "string" }, example: "2026-2027" },
+            { name: "schoolId", in: "query", schema: { type: "integer" } },
+            { name: "requestArea", in: "query", schema: { type: "string", enum: ["Math", "ELA"] } },
+            { name: "calendarType", in: "query", schema: { type: "string" } },
+            { name: "grade", in: "query", schema: { type: "string" } },
+            { name: "windowStatus", in: "query", schema: { type: "string", enum: ["within", "outside"] } },
+            { name: "flagged", in: "query", schema: { type: "boolean" } },
+            { name: "duplicates", in: "query", schema: { type: "boolean" } },
+            { name: "qualified", in: "query", schema: { type: "string", enum: ["yes", "no", "pending"] } },
+            { name: "q", in: "query", schema: { type: "string" }, description: "Search name, student ID, parent, email, or public ID" },
+            { name: "sort", in: "query", schema: { type: "string", enum: ["received", "student", "school"] } },
+            { name: "dir", in: "query", schema: { type: "string", enum: ["asc", "desc"] } },
+            { name: "page", in: "query", schema: { type: "integer", default: 1 } },
+            { name: "limit", in: "query", schema: { type: "integer", default: 25, maximum: 100 } }
+          ],
+          responses: {
+            "200": { description: "Page of submissions with total count" },
+            "401": { description: "Not signed in" }
+          }
+        },
+        post: {
+          tags: ["Submissions"],
+          summary: "Add a submission manually",
+          description: "SSA staff may add for any school; school staff only for their own school.",
+          security: [{ bearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: [
+                    "schoolId",
+                    "schoolYear",
+                    "calendarType",
+                    "studentFirstName",
+                    "studentLastName",
+                    "studentId",
+                    "parentName",
+                    "email",
+                    "requestArea"
+                  ],
+                  properties: {
+                    schoolId: { type: "integer" },
+                    schoolYear: { type: "string", example: "2026-2027" },
+                    calendarType: { type: "string" },
+                    schoolLevel: { type: "string" },
+                    studentFirstName: { type: "string" },
+                    studentLastName: { type: "string" },
+                    studentGradeLevel: { type: "string" },
+                    studentId: { type: "string" },
+                    parentName: { type: "string" },
+                    email: { type: "string", format: "email" },
+                    requestArea: { type: "string", enum: ["Math", "ELA"] },
+                    homeroomTeacher: { type: "string" }
+                  }
+                }
+              }
+            }
+          },
+          responses: {
+            "201": { description: "Created" },
+            "403": { description: "School staff may only add for their own school" },
+            "422": { description: "Validation failed" }
+          }
+        }
+      },
+      "/api/submissions/summary": {
+        get: {
+          tags: ["Submissions"],
+          summary: "Counts for the dashboard tiles",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "schoolYear", in: "query", schema: { type: "string" } }],
+          responses: { "200": { description: "Total, qualified, awaiting, flagged, duplicates" } }
+        }
+      },
+      "/api/submissions/years": {
+        get: {
+          tags: ["Submissions"],
+          summary: "School years that have submissions",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "Distinct school years" } }
+        }
+      },
+      "/api/submissions/export.csv": {
+        get: {
+          tags: ["Submissions"],
+          summary: "Export the filtered list as CSV (UTF-8 with BOM)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "schoolYear", in: "query", schema: { type: "string" } },
+            { name: "schoolId", in: "query", schema: { type: "integer" } },
+            { name: "requestArea", in: "query", schema: { type: "string" } },
+            { name: "calendarType", in: "query", schema: { type: "string" } },
+            { name: "grade", in: "query", schema: { type: "string" } },
+            { name: "qualified", in: "query", schema: { type: "string" } },
+            { name: "flagged", in: "query", schema: { type: "boolean" } },
+            { name: "q", in: "query", schema: { type: "string" } }
+          ],
+          responses: { "200": { description: "CSV file", content: { "text/csv": {} } } }
+        }
+      },
+      "/api/submissions/{id}": {
+        get: {
+          tags: ["Submissions"],
+          summary: "One submission with its comments",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          responses: {
+            "200": { description: "Submission and comments" },
+            "403": { description: "Outside the caller's school" },
+            "404": { description: "Not found" }
+          }
+        },
+        patch: {
+          tags: ["Submissions"],
+          summary: "Update review fields (and, for SSA staff, the submission details)",
+          description:
+            "Requires the current rowVersion; a stale version returns 409. School staff may change score, qualified, parentPermission, ssaFolder, currentPlacement, and additionalInformation.",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["rowVersion"],
+                  properties: {
+                    rowVersion: { type: "string" },
+                    score: { type: "string", nullable: true },
+                    qualified: { type: "string", enum: ["yes", "no"], nullable: true },
+                    parentPermission: { type: "string", enum: ["yes", "no"], nullable: true },
+                    ssaFolder: { type: "string", enum: ["yes", "no"], nullable: true },
+                    currentPlacement: { type: "string", nullable: true },
+                    additionalInformation: { type: "string", nullable: true },
+                    studentFirstName: { type: "string" },
+                    studentLastName: { type: "string" },
+                    studentGradeLevel: { type: "string", nullable: true },
+                    studentId: { type: "string" },
+                    parentName: { type: "string" },
+                    email: { type: "string", format: "email" },
+                    requestArea: { type: "string", enum: ["Math", "ELA"] },
+                    homeroomTeacher: { type: "string", nullable: true },
+                    calendarType: { type: "string" },
+                    schoolId: { type: "integer", nullable: true }
+                  }
+                }
+              }
+            }
+          },
+          responses: {
+            "200": { description: "Updated submission" },
+            "403": { description: "Outside the caller's school" },
+            "409": { description: "Someone else changed this record (rowVersion mismatch)" },
+            "422": { description: "Validation failed" }
+          }
+        }
+      },
+      "/api/submissions/{id}/comments": {
+        post: {
+          tags: ["Submissions"],
+          summary: "Add a comment",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: { type: "object", required: ["body"], properties: { body: { type: "string", maxLength: 2000 } } }
+              }
+            }
+          },
+          responses: { "201": { description: "Comment added" }, "422": { description: "Validation failed" } }
+        }
+      },
+      "/api/submissions/{id}/verify-student-id": {
+        post: {
+          tags: ["Submissions"],
+          summary: "Re-run Student ID validation against the active webhooks",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          responses: { "200": { description: "Validation result" } }
+        }
+      },
+      "/api/submissions/{id}/checks": {
+        get: {
+          tags: ["Submissions"],
+          summary: "Per-webhook Student ID validation attempts",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          responses: { "200": { description: "Validation checks, newest first" } }
+        }
       }
     },
     components: {

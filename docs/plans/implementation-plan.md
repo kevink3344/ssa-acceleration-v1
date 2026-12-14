@@ -44,7 +44,7 @@ All screens use the WCPSS design system (navy `#165788`, orange `#df6d1c`, Open 
 | 01 | **Submissions** — KPI tiles, search, **Spring YYYY** + school + area + **calendar type** filters, status segmented control, grid, **slide-out detail panel** (click a row to open; × / Esc / scrim / Cancel to retract) with review fields and comment timeline | SSA Staff | [01-submissions.png](../images/screenshots/01-submissions.png) · [12-submission-detail.png](../images/screenshots/12-submission-detail.png) |
 | 02 | **Reports** — KPI tiles, stacked bar (requests by week, Math vs ELA), donut (outcomes), top-schools bar list | SSA Staff | [02-reports.png](../images/screenshots/02-reports.png) |
 | 03 | **Webhook Log** — banner for failed attempts with "Replay all", attempt grid, detail drawer with raw payload + replay | Admin | [03-webhook-log.png](../images/screenshots/03-webhook-log.png) |
-| 04 | **Settings** — **per-year submission windows** (list + editor), Student ID webhook URL + auth, Google Forms registry | Admin | [04-settings.png](../images/screenshots/04-settings.png) |
+| 04 | **Settings** — **per-year submission windows** (list + editor), **Users** (approvals queue, role/school, disable), Student ID webhook URL + auth, Google Forms registry | Admin | [04-settings.png](../images/screenshots/04-settings.png) |
 | 05 | **Sign in** — split layout, WCPSS brand panel | All | [05-signin.png](../images/screenshots/05-signin.png) |
 | 06 | **Request access** — school required, password rules, 3-step explainer | School staff | [06-register.png](../images/screenshots/06-register.png) |
 | 07 | **Approvals** — pending/approved/rejected, approve/reject, unverified-email rows blocked | Admin | [07-approvals.png](../images/screenshots/07-approvals.png) |
