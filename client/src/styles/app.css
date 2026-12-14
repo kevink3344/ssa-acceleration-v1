@@ -8,6 +8,16 @@ body {
   background: #f4f6f8;
 }
 
+/* The window scrollbar is hidden; the page still scrolls. Only the detail
+   drawer shows a scrollbar, because its body scrolls on its own. */
+html {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html::-webkit-scrollbar {
+  display: none;
+}
+
 /* ---- App shell ---------------------------------------------------------- */
 .app {
   display: grid;
