@@ -51,6 +51,7 @@ const schema = z.object({
   STUDENT_ID_AUTH_HEADER: z.string().default(""),
   STUDENT_ID_AUTH_VALUE: z.string().default(""),
   STUDENT_ID_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+  STUDENT_ID_SAMPLE_PAYLOAD: z.string().default('{"studentId":"4196783473"}'),
 
   SCHOOLS_SEED_FILE: z.string().default("docs/data/wcpss-schools.csv"),
   SCHOOLS_FEED_URL: z.string().default(""),

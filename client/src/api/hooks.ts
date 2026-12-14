@@ -130,10 +130,12 @@ export function useResetPassword() {
 
 export interface SettingsInfo {
   studentIdWebhookUrl: string;
+  studentIdTimeoutMs: number;
+  studentIdSamplePayload: string;
   studentIdAuthHeader: string;
   studentIdAuthValueSet: boolean;
-  studentIdTimeoutMs: number;
   validationEnabled: boolean;
+  updatedAt: string | null;
 }
 
 export function useSettings() {
@@ -160,7 +162,7 @@ export function useUpdateSettings() {
 export function useTestStudentId() {
   return useMutation({
     mutationFn: () =>
-      apiRequest<{ ok: boolean; status: number; latencyMs: number; response?: unknown; error?: string }>(
+      apiRequest<{ ok: boolean; status: number; latencyMs: number; request?: unknown; response?: unknown; error?: string }>(
         "/api/settings/student-id/test",
         { method: "POST", body: {}, token: getAccessToken() }
       )

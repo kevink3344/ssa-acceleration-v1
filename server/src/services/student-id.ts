@@ -2,6 +2,7 @@ import { query } from "../db/pool.js";
 import { logger } from "../config/logger.js";
 import { env } from "../config/env.js";
 import { decryptSecret } from "../auth/crypto.js";
+import { studentIdSamplePayload } from "../routes/settings.js";
 
 export interface StudentIdValidation {
   status: "verified" | "invalid" | "unverified" | "error";
@@ -15,6 +16,7 @@ interface ValidationConfig {
   timeoutMs: number;
   authHeader: string | null;
   authValue: string | null;
+  samplePayload: Record<string, unknown>;
 }
 
 async function readConfig(): Promise<ValidationConfig> {
@@ -40,7 +42,8 @@ async function readConfig(): Promise<ValidationConfig> {
     url: (map["student_id_webhook_url"] ?? env.STUDENT_ID_WEBHOOK_URL ?? "").trim(),
     timeoutMs: Number(map["student_id_timeout_ms"] ?? env.STUDENT_ID_TIMEOUT_MS),
     authHeader: (map["student_id_auth_header"] ?? env.STUDENT_ID_AUTH_HEADER ?? "").trim() || null,
-    authValue
+    authValue,
+    samplePayload: await studentIdSamplePayload()
   };
 }
 
@@ -68,7 +71,7 @@ export async function validateStudentId(studentId: string): Promise<StudentIdVal
     const response = await fetch(config.url, {
       method: "POST",
       headers,
-      body: JSON.stringify({ studentId: String(studentId) }),
+      body: JSON.stringify({ ...config.samplePayload, studentId: String(studentId) }),
       signal: controller.signal
     });
     const latencyMs = Date.now() - started;

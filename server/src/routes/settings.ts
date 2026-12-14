@@ -6,50 +6,130 @@ import { logger } from "../config/logger.js";
 import { env } from "../config/env.js";
 import { query } from "../db/pool.js";
 import { clientIp, requireAuth, requireRole } from "../middleware/auth.js";
+import { HttpError } from "../middleware/errors.js";
 import { validateBody } from "../middleware/validate.js";
 
 export const settingsRouter: Router = Router();
 
-/** Settings the API exposes. Secrets are never returned in plaintext. */
-const KNOWN_SETTINGS = [
-  "student_id_webhook_url",
-  "student_id_auth_header",
-  "student_id_auth_value",
-  "student_id_timeout_ms"
-] as const;
+/**
+ * Admin-only settings, stored as key/value rows in dbo.settings.
+ *
+ * Each entry declares its default (usually from the environment, so an App
+ * Service setting still works when the row is absent) and whether the value is
+ * a secret that must be encrypted at rest and never returned.
+ */
+interface SettingDef {
+  key: string;
+  apiKey: string;
+  type: "string" | "number" | "json" | "secret";
+  envFallback: () => string;
+  group: "student_id";
+}
 
-const SECRET_KEYS = new Set(["student_id_auth_value"]);
+const SETTINGS: SettingDef[] = [
+  {
+    key: "student_id_webhook_url",
+    apiKey: "studentIdWebhookUrl",
+    type: "string",
+    envFallback: () => env.STUDENT_ID_WEBHOOK_URL,
+    group: "student_id"
+  },
+  {
+    key: "student_id_timeout_ms",
+    apiKey: "studentIdTimeoutMs",
+    type: "number",
+    envFallback: () => String(env.STUDENT_ID_TIMEOUT_MS),
+    group: "student_id"
+  },
+  {
+    key: "student_id_sample_payload",
+    apiKey: "studentIdSamplePayload",
+    type: "json",
+    envFallback: () => env.STUDENT_ID_SAMPLE_PAYLOAD,
+    group: "student_id"
+  },
+  {
+    key: "student_id_auth_header",
+    apiKey: "studentIdAuthHeader",
+    type: "string",
+    envFallback: () => env.STUDENT_ID_AUTH_HEADER,
+    group: "student_id"
+  },
+  {
+    key: "student_id_auth_value",
+    apiKey: "studentIdAuthValue",
+    type: "secret",
+    envFallback: () => env.STUDENT_ID_AUTH_VALUE,
+    group: "student_id"
+  }
+];
+
+const DEFAULT_SAMPLE_PAYLOAD = '{"studentId":"4196783473"}';
+const KEYS_SQL = SETTINGS.map((s) => `'${s.key}'`).join(", ");
+
+function def(key: string): SettingDef {
+  const found = SETTINGS.find((s) => s.key === key);
+  if (!found) throw new Error(`Unknown setting ${key}`);
+  return found;
+}
 
 async function readSettings(): Promise<Record<string, string | null>> {
   const rows = await query<{ setting_key: string; setting_value: string | null }>(
-    `SELECT setting_key, setting_value FROM dbo.settings WHERE setting_key IN (${KNOWN_SETTINGS.map(
-      (k) => `'${k}'`
-    ).join(", ")})`
+    `SELECT setting_key, setting_value FROM dbo.settings WHERE setting_key IN (${KEYS_SQL})`
   );
   const map: Record<string, string | null> = {};
-  for (const key of KNOWN_SETTINGS) map[key] = null;
+  for (const s of SETTINGS) map[s.key] = null;
   for (const row of rows.recordset) map[row.setting_key] = row.setting_value;
   return map;
 }
 
+/** Stored value when present, otherwise the environment fallback. */
+function effective(key: string, map: Record<string, string | null>): string {
+  const stored = map[key];
+  return stored === null || stored === undefined ? def(key).envFallback() : stored;
+}
+
 function toApi(map: Record<string, string | null>) {
-  const secret = map["student_id_auth_value"];
+  const url = effective("student_id_webhook_url", map).trim();
   return {
-    studentIdWebhookUrl: map["student_id_webhook_url"] ?? env.STUDENT_ID_WEBHOOK_URL ?? "",
-    studentIdAuthHeader: map["student_id_auth_header"] ?? env.STUDENT_ID_AUTH_HEADER ?? "",
-    studentIdAuthValueSet: Boolean(secret || env.STUDENT_ID_AUTH_VALUE),
-    studentIdTimeoutMs: Number(map["student_id_timeout_ms"] ?? env.STUDENT_ID_TIMEOUT_MS),
-    // Surfaced so the UI can warn when the endpoint is not configured.
-    validationEnabled: Boolean((map["student_id_webhook_url"] ?? env.STUDENT_ID_WEBHOOK_URL ?? "").trim())
+    studentIdWebhookUrl: url,
+    studentIdTimeoutMs: Number(effective("student_id_timeout_ms", map)) || 10000,
+    studentIdSamplePayload: effective("student_id_sample_payload", map).trim() || DEFAULT_SAMPLE_PAYLOAD,
+    studentIdAuthHeader: effective("student_id_auth_header", map),
+    // Secrets are never returned — only whether one is stored.
+    studentIdAuthValueSet: Boolean(effective("student_id_auth_value", map)),
+    validationEnabled: Boolean(url)
   };
+}
+
+async function lastUpdated(): Promise<string | null> {
+  const result = await query<{ updated_at: Date | null }>(
+    `SELECT MAX(updated_at) AS updated_at FROM dbo.settings WHERE setting_key IN (${KEYS_SQL})`
+  );
+  const value = result.recordset[0]?.updated_at;
+  return value ? value.toISOString() : null;
 }
 
 const updateSchema = z
   .object({
     studentIdWebhookUrl: z.string().trim().max(2000).optional(),
+    studentIdTimeoutMs: z.coerce.number().int().min(1000).max(60000).optional(),
+    studentIdSamplePayload: z
+      .string()
+      .trim()
+      .max(2000)
+      .refine((v) => {
+        if (v === "") return true;
+        try {
+          const parsed: unknown = JSON.parse(v);
+          return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed);
+        } catch {
+          return false;
+        }
+      }, 'Enter a JSON object, for example {"studentId":"4196783473"}')
+      .optional(),
     studentIdAuthHeader: z.string().trim().max(100).optional(),
-    studentIdAuthValue: z.string().max(2000).optional(),
-    studentIdTimeoutMs: z.coerce.number().int().min(1000).max(60000).optional()
+    studentIdAuthValue: z.string().max(2000).optional()
   })
   .refine((v) => Object.keys(v).length > 0, "Nothing to update");
 
@@ -67,9 +147,42 @@ async function upsert(key: string, value: string | null, userId: number): Promis
 
 settingsRouter.use(requireAuth, requireRole("ssa_admin"));
 
+// GET /api/settings — every admin setting, secrets redacted
 settingsRouter.get("/", async (_req, res, next) => {
   try {
-    res.json({ settings: toApi(await readSettings()) });
+    const map = await readSettings();
+    res.json({ settings: { ...toApi(map), updatedAt: await lastUpdated() } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/settings/definitions — what the Settings screen renders
+settingsRouter.get("/definitions", (_req, res) => {
+  res.json({
+    groups: [
+      {
+        key: "student_id",
+        title: "Student ID webhook",
+        description: "Outbound validation of a submitted Student ID against Infinite Campus.",
+        fields: SETTINGS.map((s) => ({
+          key: s.apiKey,
+          settingKey: s.key,
+          type: s.type,
+          envFallback: s.type === "secret" ? "" : s.envFallback()
+        }))
+      }
+    ]
+  });
+});
+
+// GET /api/settings/:key — a single setting (used by section editors)
+settingsRouter.get("/:key", async (req, res, next) => {
+  try {
+    const found = SETTINGS.find((s) => s.apiKey === req.params["key"]);
+    if (!found) throw new HttpError(404, "UNKNOWN_SETTING", "No such setting.");
+    const all = toApi(await readSettings()) as Record<string, unknown>;
+    res.json({ setting: { key: found.apiKey, value: all[found.apiKey] } });
   } catch (err) {
     next(err);
   }
@@ -79,29 +192,29 @@ settingsRouter.put("/", validateBody(updateSchema), async (req, res, next) => {
   try {
     const body = req.body as z.infer<typeof updateSchema>;
     const before = toApi(await readSettings());
+    const userId = req.auth!.userId;
 
     if (body.studentIdWebhookUrl !== undefined) {
-      await upsert("student_id_webhook_url", body.studentIdWebhookUrl || null, req.auth!.userId);
+      await upsert("student_id_webhook_url", body.studentIdWebhookUrl || null, userId);
+    }
+    if (body.studentIdTimeoutMs !== undefined) {
+      await upsert("student_id_timeout_ms", String(body.studentIdTimeoutMs), userId);
+    }
+    if (body.studentIdSamplePayload !== undefined) {
+      await upsert("student_id_sample_payload", body.studentIdSamplePayload || null, userId);
     }
     if (body.studentIdAuthHeader !== undefined) {
-      await upsert("student_id_auth_header", body.studentIdAuthHeader || null, req.auth!.userId);
+      await upsert("student_id_auth_header", body.studentIdAuthHeader || null, userId);
     }
     if (body.studentIdAuthValue !== undefined) {
       const value = body.studentIdAuthValue.trim();
-      await upsert(
-        "student_id_auth_value",
-        value ? encryptSecret(value) : null,
-        req.auth!.userId
-      );
-    }
-    if (body.studentIdTimeoutMs !== undefined) {
-      await upsert("student_id_timeout_ms", String(body.studentIdTimeoutMs), req.auth!.userId);
+      await upsert("student_id_auth_value", value ? encryptSecret(value) : null, userId);
     }
 
     const after = toApi(await readSettings());
     await audit(
       {
-        actorUserId: req.auth!.userId,
+        actorUserId: userId,
         actorLabel: req.auth!.email,
         action: "settings.updated",
         entityType: "settings",
@@ -112,27 +225,32 @@ settingsRouter.put("/", validateBody(updateSchema), async (req, res, next) => {
       },
       (err) => logger.error({ err }, "Audit write failed for settings update")
     );
-    res.json({ settings: after });
+    res.json({ settings: { ...after, updatedAt: await lastUpdated() } });
   } catch (err) {
     next(err);
   }
 });
 
 // ---------------------------------------------------------------------------
-// POST /api/settings/student-id/test — send the sample payload and report back
+// POST /api/settings/student-id/test — send the saved sample payload
 // ---------------------------------------------------------------------------
 settingsRouter.post("/student-id/test", async (req, res, next) => {
   try {
     const map = await readSettings();
-    const url = (map["student_id_webhook_url"] ?? env.STUDENT_ID_WEBHOOK_URL ?? "").trim();
+    const url = effective("student_id_webhook_url", map).trim();
     if (!url) {
-      res.status(422).json({
-        error: { code: "NOT_CONFIGURED", message: "Add the Student ID validation URL first." }
-      });
-      return;
+      throw new HttpError(422, "NOT_CONFIGURED", "Add the Student ID validation URL first.");
     }
-    const timeout = Number(map["student_id_timeout_ms"] ?? env.STUDENT_ID_TIMEOUT_MS);
-    const sample = { studentId: "4196783473" };
+    const timeout = Number(effective("student_id_timeout_ms", map)) || 10000;
+    const rawSample = effective("student_id_sample_payload", map).trim() || DEFAULT_SAMPLE_PAYLOAD;
+
+    let sample: unknown;
+    try {
+      sample = JSON.parse(rawSample);
+    } catch {
+      throw new HttpError(422, "INVALID_SAMPLE", "The sample payload is not valid JSON.");
+    }
+
     const started = Date.now();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
@@ -173,7 +291,17 @@ settingsRouter.post("/student-id/test", async (req, res, next) => {
   }
 });
 
-// Exposed for the Student ID validation service in Phase 2.
+/** The configured sample payload, used by the validation service and tests. */
+export async function studentIdSamplePayload(): Promise<Record<string, unknown>> {
+  const raw = effective("student_id_sample_payload", await readSettings()).trim() || DEFAULT_SAMPLE_PAYLOAD;
+  try {
+    return JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return { studentId: "4196783473" };
+  }
+}
+
+/** Decrypted auth value for the Student ID validation service. */
 export async function studentIdAuthValue(): Promise<string | null> {
   const map = await readSettings();
   const stored = map["student_id_auth_value"];
@@ -188,4 +316,4 @@ export async function studentIdAuthValue(): Promise<string | null> {
   return env.STUDENT_ID_AUTH_VALUE || null;
 }
 
-export const __secretKeys = SECRET_KEYS;
+export const __settings = SETTINGS;
