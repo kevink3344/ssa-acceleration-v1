@@ -54,6 +54,7 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
   const [form, setForm] = useState<FormState | null>(null);
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<"general" | "details" | "activity">("general");
   const [width, setWidth] = useState(readDrawerWidth);
   const [resizing, setResizing] = useState(false);
   const resizingRef = useRef(false);
@@ -212,6 +213,38 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
 
           {submission && form && (
             <>
+              <div className="drawer-tabs" role="tablist" aria-label="Submission sections">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "general"}
+                  className={tab === "general" ? "drawer-tab is-active" : "drawer-tab"}
+                  onClick={() => setTab("general")}
+                >
+                  General
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "details"}
+                  className={tab === "details" ? "drawer-tab is-active" : "drawer-tab"}
+                  onClick={() => setTab("details")}
+                >
+                  Submission Details
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "activity"}
+                  className={tab === "activity" ? "drawer-tab is-active" : "drawer-tab"}
+                  onClick={() => setTab("activity")}
+                >
+                  Activity
+                </button>
+              </div>
+
+              {tab === "general" && (
+              <div className="drawer-panel" role="tabpanel" aria-label="General">
               <dl className="kv">
                 <dt>Student ID</dt>
                 <dd className="wcpss-mono">
@@ -294,7 +327,11 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                   </span>
                 )}
               </div>
+              </div>
+              )}
 
+              {tab === "details" && (
+              <div className="drawer-panel" role="tabpanel" aria-label="Submission Details">
               <fieldset className="fieldset">
                 <legend>School staff review</legend>
                 <div className="wcpss-field">
@@ -456,7 +493,11 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                   </div>
                 </fieldset>
               )}
+              </div>
+              )}
 
+              {tab === "activity" && (
+              <div className="drawer-panel" role="tabpanel" aria-label="Activity">
               <div>
                 <div className="wcpss-section-title" style={{ marginTop: 0 }}>
                   Activity &amp; comments
@@ -497,6 +538,8 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                   </button>
                 </div>
               </div>
+              </div>
+              )}
 
               {error && <FormAlert tone="error">{error}</FormAlert>}
             </>
