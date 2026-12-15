@@ -341,51 +341,51 @@ html:has(.drawer) {
    screen never flashes the wrong panel. The default `wcpss-blue` is the navy
    panel the app shipped with; the others override the aside background. Every
    photo preset carries a dark scrim so the white panel text stays readable. */
-[data-panel="wcpss-blue"] .auth__aside,
+[data-panel="wcpss-blue"] .auth > .auth__aside,
 .auth__aside[data-panel="wcpss-blue"] {
   background: var(--wcpss-primary);
 }
-[data-panel="classroom"] .auth__aside,
+[data-panel="classroom"] .auth > .auth__aside,
 .auth__aside[data-panel="classroom"] {
   background: linear-gradient(145deg, #d9b98a 0%, #c69f6b 60%, #a8814f 100%);
 }
-[data-panel="garden"] .auth__aside,
+[data-panel="garden"] .auth > .auth__aside,
 .auth__aside[data-panel="garden"] {
   background: linear-gradient(145deg, #cfe3d0 0%, #b3d3b8 60%, #8fbb9a 100%);
 }
-[data-panel="night"] .auth__aside,
+[data-panel="night"] .auth > .auth__aside,
 .auth__aside[data-panel="night"] {
   background: linear-gradient(145deg, #2b3440 0%, #1f2731 60%, #141a22 100%);
 }
-[data-panel="paper"] .auth__aside,
+[data-panel="paper"] .auth > .auth__aside,
 .auth__aside[data-panel="paper"] {
   background: #f4f1ea;
 }
-[data-panel="mountain-lake"] .auth__aside,
+[data-panel="mountain-lake"] .auth > .auth__aside,
 .auth__aside[data-panel="mountain-lake"] {
   background: linear-gradient(180deg, rgba(12, 22, 30, 0.55) 0%, rgba(12, 22, 30, 0.72) 100%), url("/appearance/mountain-lake.jpg") center / cover no-repeat;
 }
-[data-panel="waterfall"] .auth__aside,
+[data-panel="waterfall"] .auth > .auth__aside,
 .auth__aside[data-panel="waterfall"] {
   background: linear-gradient(180deg, rgba(12, 22, 30, 0.55) 0%, rgba(12, 22, 30, 0.72) 100%), url("/appearance/waterfall.jpg") center / cover no-repeat;
 }
-[data-panel="forest-path"] .auth__aside,
+[data-panel="forest-path"] .auth > .auth__aside,
 .auth__aside[data-panel="forest-path"] {
   background: linear-gradient(180deg, rgba(12, 22, 30, 0.55) 0%, rgba(12, 22, 30, 0.72) 100%), url("/appearance/forest-path.jpg") center / cover no-repeat;
 }
-[data-panel="city-view"] .auth__aside,
+[data-panel="city-view"] .auth > .auth__aside,
 .auth__aside[data-panel="city-view"] {
   background: linear-gradient(180deg, rgba(12, 22, 30, 0.55) 0%, rgba(12, 22, 30, 0.72) 100%), url("/appearance/city-view.jpg") center / cover no-repeat;
 }
-[data-panel="business-district"] .auth__aside,
+[data-panel="business-district"] .auth > .auth__aside,
 .auth__aside[data-panel="business-district"] {
   background: linear-gradient(180deg, rgba(12, 22, 30, 0.55) 0%, rgba(12, 22, 30, 0.72) 100%), url("/appearance/business-district.jpg") center / cover no-repeat;
 }
-[data-panel="river-valley"] .auth__aside,
+[data-panel="river-valley"] .auth > .auth__aside,
 .auth__aside[data-panel="river-valley"] {
   background: linear-gradient(180deg, rgba(12, 22, 30, 0.55) 0%, rgba(12, 22, 30, 0.72) 100%), url("/appearance/river-valley.jpg") center / cover no-repeat;
 }
-[data-panel="desert-road"] .auth__aside,
+[data-panel="desert-road"] .auth > .auth__aside,
 .auth__aside[data-panel="desert-road"] {
   background: linear-gradient(180deg, rgba(12, 22, 30, 0.55) 0%, rgba(12, 22, 30, 0.72) 100%), url("/appearance/desert-road.jpg") center / cover no-repeat;
 }
