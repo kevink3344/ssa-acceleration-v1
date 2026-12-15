@@ -240,6 +240,7 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                   onClick={() => setTab("activity")}
                 >
                   Activity
+                  <span className="drawer-tab__count">{detail.data?.comments.length ?? 0}</span>
                 </button>
               </div>
 

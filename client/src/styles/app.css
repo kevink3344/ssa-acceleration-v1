@@ -365,6 +365,26 @@ html:has(.drawer) {
   color: var(--wcpss-primary-text);
   border-bottom-color: var(--wcpss-primary);
 }
+.drawer-tab__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--wcpss-line-soft);
+  color: var(--wcpss-ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: 1px;
+}
+.drawer-tab.is-active .drawer-tab__count {
+  background: var(--wcpss-primary);
+  color: #fff;
+}
 .drawer-panel {
   display: grid;
   gap: 16px;
