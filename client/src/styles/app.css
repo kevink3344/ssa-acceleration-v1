@@ -37,6 +37,7 @@ html:has(.drawer) {
   position: sticky;
   top: 0;
   height: 100vh;
+  z-index: 20;
 }
 .side__brand {
   display: flex;
