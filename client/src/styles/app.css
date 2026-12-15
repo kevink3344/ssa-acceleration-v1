@@ -390,6 +390,18 @@ html:has(.drawer) {
   background: linear-gradient(180deg, rgba(12, 22, 30, 0.55) 0%, rgba(12, 22, 30, 0.72) 100%), url("/appearance/desert-road.jpg") center / cover no-repeat;
 }
 
+/* The decorative circle was designed for the plain navy panel; on a photo it
+   reads as a leftover overlay, so hide it on the photo presets. */
+[data-panel="mountain-lake"] .auth > .auth__aside::after,
+[data-panel="waterfall"] .auth > .auth__aside::after,
+[data-panel="forest-path"] .auth > .auth__aside::after,
+[data-panel="city-view"] .auth > .auth__aside::after,
+[data-panel="business-district"] .auth > .auth__aside::after,
+[data-panel="river-valley"] .auth > .auth__aside::after,
+[data-panel="desert-road"] .auth > .auth__aside::after {
+  display: none;
+}
+
 /* Appearance picker (Settings) */
 .appearance-preview {
   position: relative;
