@@ -55,6 +55,7 @@ export async function listAudit(filter: {
   action?: string;
   entityType?: string;
   actorUserId?: number;
+  q?: string;
   limit: number;
   offset: number;
 }): Promise<{ rows: AuditRow[]; total: number }> {
@@ -71,6 +72,10 @@ export async function listAudit(filter: {
   if (filter.actorUserId) {
     where.push("actor_user_id = @actorUserId");
     params["actorUserId"] = filter.actorUserId;
+  }
+  if (filter.q) {
+    where.push("(actor_label LIKE @q OR action LIKE @q OR entity_type LIKE @q OR entity_id LIKE @q OR before_json LIKE @q OR after_json LIKE @q)");
+    params["q"] = `%${filter.q}%`;
   }
   const clause = where.join(" AND ");
   const total = await query<{ n: number }>(`SELECT COUNT(*) AS n FROM dbo.audit_log WHERE ${clause}`, params);

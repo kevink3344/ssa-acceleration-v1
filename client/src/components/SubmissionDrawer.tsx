@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { Download, X } from "lucide-react";
 import type { Submission, SubmissionComment, SubmissionUpdate } from "../api/submissions.js";
 import {
   useAddComment,
@@ -8,7 +8,7 @@ import {
   useUpdateSubmission,
   useVerifyStudentId
 } from "../api/submissions.js";
-import { useSchools } from "../api/hooks.js";
+import { downloadFile, useSchools } from "../api/hooks.js";
 import { useAuth, isApiError } from "../app/AuthContext.js";
 import { FormAlert } from "./AuthLayout.js";
 import { VerifiedBadge, formatDateTime } from "./SubmissionBadges.js";
@@ -504,6 +504,16 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
         </div>
 
         <div className="drawer__foot">
+          {submission && (
+            <button
+              className="wcpss-btn wcpss-btn--ghost"
+              onClick={() =>
+                void downloadFile(`/api/submissions/${submission.id}/export.pdf`, `ssa-${submission.publicId}.pdf`)
+              }
+            >
+              <Download size={14} aria-hidden="true" /> PDF
+            </button>
+          )}
           <button className="wcpss-btn wcpss-btn--ghost" onClick={onClose}>
             Cancel
           </button>

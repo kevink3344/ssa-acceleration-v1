@@ -422,6 +422,60 @@ export function useReplayFailedWebhooks() {
   });
 }
 
+export interface AuditEntry {
+  id: number;
+  actorUserId: number | null;
+  actorLabel: string;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  ip: string | null;
+  createdAt: string;
+}
+
+export interface AuditQuery {
+  action?: string;
+  entityType?: string;
+  q?: string;
+  page?: number;
+  limit?: number;
+}
+
+export function useAudit(query: AuditQuery = {}) {
+  const params = new URLSearchParams();
+  if (query.action) params.set("action", query.action);
+  if (query.entityType) params.set("entityType", query.entityType);
+  if (query.q) params.set("q", query.q);
+  if (query.page) params.set("page", String(query.page));
+  if (query.limit) params.set("limit", String(query.limit));
+  const qs = params.toString();
+  return useQuery({
+    queryKey: ["audit", query],
+    queryFn: ({ signal }) =>
+      apiRequest<{ entries: AuditEntry[]; total: number; page: number; limit: number }>(
+        `/api/audit${qs ? `?${qs}` : ""}`,
+        { signal, token: getAccessToken() }
+      ),
+    placeholderData: (prev) => prev
+  });
+}
+
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  const response = await fetch(path, { headers: { Authorization: `Bearer ${getAccessToken() ?? ""}` } });
+  if (!response.ok) throw new Error(`Download failed (${response.status})`);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 export interface ReportSummary {
   total: number;
   qualified: number;

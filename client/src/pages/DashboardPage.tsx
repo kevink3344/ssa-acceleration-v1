@@ -101,7 +101,7 @@ export function DashboardPage() {
               <b>Phase 5 — Reports</b>
               <span>Recharts dashboards</span>
             </li>
-            <li className="is-next">
+            <li className="is-done">
               <b>Phase 6 — Export &amp; Audit</b>
               <span>CSV, PDF, audit trail</span>
             </li>

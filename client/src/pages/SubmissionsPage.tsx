@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
 import { useAuth, isApiError } from "../app/AuthContext.js";
-import { useSchools, useWindows, type School } from "../api/hooks.js";
+import { downloadFile, useSchools, useWindows, type School } from "../api/hooks.js";
 import {
   downloadCsv,
   useSubmissionSummary,
@@ -225,6 +225,27 @@ export function SubmissionsPage() {
           }}
         >
           <Download size={14} aria-hidden="true" /> CSV
+        </button>
+        <button
+          className="wcpss-btn wcpss-btn--ghost"
+          onClick={async () => {
+            try {
+              const params = new URLSearchParams();
+              for (const [key, value] of Object.entries(filters)) {
+                if (value === undefined || value === "" || value === false) continue;
+                params.set(key, String(value));
+              }
+              const qs = params.toString();
+              await downloadFile(
+                `/api/submissions/export.pdf${qs ? `?${qs}` : ""}`,
+                `ssa-submissions-${new Date().toISOString().slice(0, 10)}.pdf`
+              );
+            } catch (err) {
+              setNotice(err instanceof Error ? err.message : "Export failed");
+            }
+          }}
+        >
+          <Download size={14} aria-hidden="true" /> PDF
         </button>
         <a className="wcpss-btn btn-add" href="/submissions/new">
           + Add Submission

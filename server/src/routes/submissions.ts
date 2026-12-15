@@ -17,6 +17,7 @@ import {
 } from "../services/submission-schemas.js";
 import { calendarGroup } from "../services/windows.js";
 import { canAccessSchool } from "../services/submission-scope.js";
+import { PdfBuilder, truncate } from "../services/pdf.js";
 
 export const submissionsRouter: Router = Router();
 
@@ -273,21 +274,65 @@ function csvCell(value: unknown): string {
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
+/**
+ * Shared WHERE clause for exports: same filters as the submissions grid
+ * (school-scoped, school year, school, area, calendar, grade, status, flag,
+ * search). Never interpolates user input — everything is parameterized.
+ */
+function exportWhere(req: Request): { clause: string; params: Record<string, string | number> } {
+  const auth = req.auth!;
+  const params: Record<string, string | number> = {};
+  const where: string[] = ["s.deleted_at IS NULL"];
+  if (auth.role === "school_staff") {
+    where.push("s.school_id = @scopeSchool");
+    params["scopeSchool"] = auth.schoolId ?? -1;
+  } else if (typeof req.query["schoolId"] === "string" && req.query["schoolId"]) {
+    where.push("s.school_id = @schoolId");
+    params["schoolId"] = Number(req.query["schoolId"]);
+  }
+  if (typeof req.query["schoolYear"] === "string" && req.query["schoolYear"]) {
+    where.push("s.school_year = @schoolYear");
+    params["schoolYear"] = req.query["schoolYear"];
+  }
+  if (typeof req.query["requestArea"] === "string" && req.query["requestArea"]) {
+    where.push("s.request_area = @requestArea");
+    params["requestArea"] = req.query["requestArea"];
+  }
+  if (typeof req.query["calendarType"] === "string" && req.query["calendarType"]) {
+    const value = req.query["calendarType"];
+    if (value === "track4") where.push("s.calendar_group = 'track4'");
+    else if (value === "traditional") where.push("s.calendar_group = 'standard'");
+    else {
+      where.push("s.calendar_type = @calendarType");
+      params["calendarType"] = value;
+    }
+  }
+  if (typeof req.query["grade"] === "string" && req.query["grade"]) {
+    where.push("s.student_grade_level = @grade");
+    params["grade"] = req.query["grade"];
+  }
+  if (req.query["qualified"] === "yes") where.push("s.qualified = 'yes'");
+  if (req.query["qualified"] === "no") where.push("s.qualified = 'no'");
+  if (req.query["qualified"] === "pending") where.push("s.qualified IS NULL");
+  if (req.query["flagged"] === "true") {
+    where.push("(s.window_status = 'outside' OR s.is_duplicate = 1 OR s.school_id IS NULL)");
+  }
+  if (req.query["duplicates"] === "true") where.push("s.is_duplicate = 1");
+  if (typeof req.query["q"] === "string" && req.query["q"].trim()) {
+    where.push(
+      "(s.student_first_name LIKE @q OR s.student_last_name LIKE @q OR s.student_id LIKE @q OR s.parent_name LIKE @q OR s.email LIKE @q OR s.public_id LIKE @q)"
+    );
+    params["q"] = `%${req.query["q"].trim()}%`;
+  }
+  return { clause: where.join(" AND "), params };
+}
+
 submissionsRouter.get("/export.csv", async (req, res, next) => {
   try {
-    const auth = req.auth!;
-    const params: Record<string, string | number> = {};
-    const where: string[] = ["s.deleted_at IS NULL"];
-    if (auth.role === "school_staff") {
-      where.push("s.school_id = @scopeSchool");
-      params["scopeSchool"] = auth.schoolId ?? -1;
-    }
-    if (typeof req.query["schoolYear"] === "string" && req.query["schoolYear"]) {
-      where.push("s.school_year = @schoolYear");
-      params["schoolYear"] = req.query["schoolYear"];
-    }
+    const { clause, params } = exportWhere(req);
     const rows = await query<SubmissionRow>(
-      `${SELECT_SUBMISSION} WHERE ${where.join(" AND ")} ORDER BY s.received_at DESC`
+      `${SELECT_SUBMISSION} WHERE ${clause} ORDER BY s.received_at DESC`,
+      params
     );
 
     const header = [
@@ -349,6 +394,159 @@ submissionsRouter.get("/export.csv", async (req, res, next) => {
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="ssa-submissions-${stamp}.csv"`);
     res.send("\uFEFF" + lines.join("\r\n"));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/submissions/export.pdf — the current filtered grid, landscape
+// ---------------------------------------------------------------------------
+submissionsRouter.get("/export.pdf", async (req, res, next) => {
+  try {
+    const { clause, params } = exportWhere(req);
+    const rows = await query<SubmissionRow>(
+      `${SELECT_SUBMISSION} WHERE ${clause} ORDER BY s.received_at DESC`,
+      params
+    );
+
+    const pdf = new PdfBuilder();
+    const pageWidth = 842;
+    const pageHeight = 595;
+    const margin = 28;
+    const columns: Array<{ label: string; width: number; value: (r: SubmissionRow) => string }> = [
+      { label: "Public ID", width: 92, value: (r) => r.public_id },
+      { label: "School", width: 132, value: (r) => r.school_name ?? r.school_name_raw },
+      { label: "Student", width: 92, value: (r) => `${r.student_last_name}, ${r.student_first_name}` },
+      { label: "Student ID", width: 64, value: (r) => r.student_id },
+      { label: "Grade", width: 34, value: (r) => r.student_grade_level ?? "" },
+      { label: "Calendar", width: 66, value: (r) => r.calendar_type },
+      { label: "Area", width: 34, value: (r) => r.request_area },
+      { label: "Received", width: 60, value: (r) => r.received_at.toISOString().slice(0, 10) },
+      { label: "Status", width: 62, value: (r) => (r.school_id === null ? "No school" : r.is_duplicate ? "Duplicate" : r.window_status === "outside" ? "Outside" : r.qualified === "yes" ? "Qualified" : r.qualified === "no" ? "Not qualified" : "Pending") },
+      { label: "Qualified", width: 50, value: (r) => r.qualified ?? "Pending" },
+      { label: "Permission", width: 56, value: (r) => r.parent_permission ?? "Pending" }
+    ];
+    const rowHeight = 15;
+    const headerHeight = 18;
+    const usableWidth = pageWidth - margin * 2;
+    const scale = usableWidth / columns.reduce((sum, c) => sum + c.width, 0);
+
+    let page = pdf.addPage(pageWidth, pageHeight);
+    let y = margin;
+
+    const drawHeader = () => {
+      pdf.text(page, margin, y + 10, "SSA Acceleration — Submissions", 12, true);
+      y += 18;
+      pdf.rect(page, margin, y, usableWidth, headerHeight);
+      let x = margin;
+      for (const col of columns) {
+        const w = col.width * scale;
+        pdf.text(page, x + 3, y + 12, truncate(col.label, w - 6, 7.5), 7.5, true);
+        x += w;
+      }
+      y += headerHeight;
+    };
+    drawHeader();
+
+    for (const row of rows.recordset) {
+      if (y + rowHeight > pageHeight - margin - 12) {
+        pdf.text(page, margin, pageHeight - margin, "Page", 7, false, "0.5 0.5 0.5 rg");
+        page = pdf.addPage(pageWidth, pageHeight);
+        y = margin;
+        drawHeader();
+      }
+      pdf.line(page, margin, y + rowHeight, margin + usableWidth, y + rowHeight, 0.3);
+      let x = margin;
+      for (const col of columns) {
+        const w = col.width * scale;
+        pdf.text(page, x + 3, y + 10.5, truncate(col.value(row), w - 6, 7.5), 7.5);
+        x += w;
+      }
+      y += rowHeight;
+    }
+    pdf.text(page, margin, pageHeight - margin, `${rows.recordset.length} submission(s)`, 7, false, "0.5 0.5 0.5 rg");
+
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="ssa-submissions-${stamp}.pdf"`);
+    res.send(pdf.toBuffer());
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/submissions/:id/export.pdf — one-page record sheet
+// ---------------------------------------------------------------------------
+submissionsRouter.get("/:id/export.pdf", async (req, res, next) => {
+  try {
+    const row = await loadSubmission(parseIdParam(req));
+    assertScope(row, req);
+    const comments = await query<{ author_label: string; body: string; created_at: Date }>(
+      `SELECT author_label, body, created_at FROM dbo.submission_comments WHERE submission_id = @id ORDER BY created_at ASC`,
+      { id: row.id }
+    );
+
+    const pdf = new PdfBuilder();
+    const page = pdf.addPage(595, 842);
+    const margin = 40;
+    let y = margin;
+
+    pdf.text(page, margin, y + 14, "SSA Acceleration — Submission Record", 15, true);
+    y += 26;
+    pdf.text(page, margin, y + 10, row.public_id, 11, true);
+    y += 18;
+    pdf.line(page, margin, y, 595 - margin, y);
+    y += 14;
+
+    const fields: Array<[string, string]> = [
+      ["Student", `${row.student_first_name} ${row.student_last_name}`],
+      ["Student ID", row.student_id],
+      ["ID verified", row.student_id_verified],
+      ["Grade", row.student_grade_level ?? "—"],
+      ["School", row.school_name ?? row.school_name_raw],
+      ["School year", row.school_year],
+      ["Calendar", row.calendar_type],
+      ["Request area", row.request_area],
+      ["Parent", row.parent_name],
+      ["Email", row.email],
+      ["Homeroom teacher", row.homeroom_teacher ?? "—"],
+      ["Received", row.received_at.toISOString()],
+      ["Window", row.window_status],
+      ["Duplicate", row.is_duplicate ? "yes" : "no"],
+      ["Score", row.score ?? "—"],
+      ["Qualified", row.qualified ?? "Pending"],
+      ["Parent permission", row.parent_permission ?? "Pending"],
+      ["SSA folder", row.ssa_folder ?? "Pending"],
+      ["Current placement", row.current_placement ?? "—"],
+      ["Additional information", row.additional_information ?? "—"]
+    ];
+    for (const [label, value] of fields) {
+      pdf.text(page, margin, y, label, 8.5, true, "0.45 0.5 0.55 rg");
+      pdf.text(page, margin + 150, y, truncate(String(value), 370, 9), 9);
+      y += 15;
+    }
+
+    y += 8;
+    pdf.line(page, margin, y, 595 - margin, y);
+    y += 16;
+    pdf.text(page, margin, y, "Comments", 10, true);
+    y += 14;
+    if (comments.recordset.length === 0) {
+      pdf.text(page, margin, y, "No comments.", 8.5, false, "0.5 0.5 0.5 rg");
+    }
+    for (const c of comments.recordset) {
+      if (y > 800) break;
+      pdf.text(page, margin, y, `${c.created_at.toISOString().slice(0, 16).replace("T", " ")} · ${c.author_label}`, 8, true);
+      y += 12;
+      pdf.text(page, margin + 10, y, truncate(c.body, 480, 8.5), 8.5);
+      y += 16;
+    }
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="ssa-${row.public_id}.pdf"`);
+    res.send(pdf.toBuffer());
   } catch (err) {
     next(err);
   }

@@ -37,7 +37,7 @@ const NAV: NavItem[] = [
   { to: "/approvals", label: "Approvals", icon: CheckCircle2, enabled: true, adminOnly: true },
   { to: "/school-matching", label: "School Matching", icon: ArrowLeftRight, enabled: true, adminOnly: true },
   { to: "/settings", label: "Settings", icon: Settings, enabled: true, adminOnly: true },
-  { to: "/audit", label: "Audit Trail", icon: ScrollText, enabled: false }
+  { to: "/audit", label: "Audit Trail", icon: ScrollText, enabled: true, adminOnly: true }
 ];
 
 const STORAGE_KEY = "ssa.sidebar.collapsed";

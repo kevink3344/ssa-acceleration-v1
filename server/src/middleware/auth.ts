@@ -91,6 +91,21 @@ export function scopedSchoolId(req: Request, requested?: number | null): number 
   return requested ?? null;
 }
 
+/**
+ * The client IP, normalised: IPv4-mapped IPv6 addresses (::ffff:127.0.0.1,
+ * which Express returns for IPv4 loopback) become plain IPv4 (127.0.0.1).
+ */
+export function normalizeIp(ip: string | null | undefined): string | null {
+  if (!ip) return null;
+  let value = ip.trim();
+  // Azure App Service forwards "ip:port" in X-Forwarded-For.
+  if (value.startsWith("[")) value = value.replace(/^\[([^\]]+)\]:\d+$/, "$1");
+  else value = value.replace(/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/, "$1");
+  // Express returns IPv4-mapped IPv6 addresses (::ffff:127.0.0.1) for IPv4.
+  const mapped = value.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i);
+  return mapped ? mapped[1]! : value;
+}
+
 export function clientIp(req: Request): string | null {
-  return req.ip ?? null;
+  return normalizeIp(req.ip ?? null);
 }

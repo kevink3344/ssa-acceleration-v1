@@ -429,6 +429,31 @@ export function buildOpenApiDocument() {
           responses: { "200": { description: "Distinct school years" } }
         }
       },
+      "/api/submissions/export.pdf": {
+        get: {
+          tags: ["Submissions"],
+          summary: "Export the filtered submissions grid as a PDF (landscape)",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "PDF document" } }
+        }
+      },
+      "/api/submissions/{id}/export.pdf": {
+        get: {
+          tags: ["Submissions"],
+          summary: "Export one submission as a one-page PDF record sheet",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          responses: { "200": { description: "PDF document" } }
+        }
+      },
+      "/api/audit/export.csv": {
+        get: {
+          tags: ["Admin"],
+          summary: "Export the filtered audit trail as CSV",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "CSV file" } }
+        }
+      },
       "/api/submissions/export.csv": {
         get: {
           tags: ["Submissions"],

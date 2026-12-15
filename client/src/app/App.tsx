@@ -11,6 +11,7 @@ import { SubmissionsPage } from "../pages/SubmissionsPage.js";
 import { AddSubmissionPage } from "../pages/AddSubmissionPage.js";
 import { WebhookLogPage } from "../pages/WebhookLogPage.js";
 import { ReportsPage } from "../pages/ReportsPage.js";
+import { AuditTrailPage } from "../pages/AuditTrailPage.js";
 import { SchoolMatchingPage } from "../pages/SchoolMatchingPage.js";
 
 export function App() {
@@ -37,6 +38,7 @@ export function App() {
               <Route path="settings" element={<SettingsPage />} />
               <Route path="webhook-log" element={<WebhookLogPage />} />
               <Route path="school-matching" element={<SchoolMatchingPage />} />
+              <Route path="audit" element={<AuditTrailPage />} />
             </Route>
             <Route path="*" element={<NotFoundPage />} />
           </Route>

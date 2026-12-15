@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { audit } from "../auth/audit.js";
-import { clientIp, requireAuth, requireRole } from "../middleware/auth.js";
+import { clientIp, normalizeIp, requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/errors.js";
 import { parseIdParam } from "../middleware/validate.js";
 import {
@@ -22,7 +22,7 @@ function toApi(row: Omit<WebhookEventRow, "payload_raw"> & { payload_raw?: strin
     id: row.id,
     source: row.source,
     receivedAt: row.received_at.toISOString(),
-    remoteIp: row.remote_ip,
+    remoteIp: normalizeIp(row.remote_ip),
     userAgent: row.user_agent,
     authResult: row.auth_result,
     status: row.status,
