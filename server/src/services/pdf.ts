@@ -16,10 +16,54 @@ export interface PdfPage {
 const FONT_REGULAR = 0;
 const FONT_BOLD = 1;
 
-/** PDF string literal; escapes special characters and non-ASCII bytes. */
+/**
+ * Characters in Windows-1252 (WinAnsiEncoding) above 0x7F that the built-in
+ * Helvetica font can render. Anything else becomes "?".
+ */
+const WIN_ANSI: Record<string, number> = {
+  "€": 0x80,
+  "‚": 0x82,
+  "ƒ": 0x83,
+  "„": 0x84,
+  "…": 0x85,
+  "†": 0x86,
+  "‡": 0x87,
+  "ˆ": 0x88,
+  "‰": 0x89,
+  "Š": 0x8a,
+  "‹": 0x8b,
+  "Œ": 0x8c,
+  "Ž": 0x8e,
+  "‘": 0x91,
+  "’": 0x92,
+  "“": 0x93,
+  "”": 0x94,
+  "•": 0x95,
+  "–": 0x96,
+  "—": 0x97,
+  "˜": 0x98,
+  "™": 0x99,
+  "š": 0x9a,
+  "›": 0x9b,
+  "œ": 0x9c,
+  "ž": 0x9e,
+  "Ÿ": 0x9f
+};
+
+/** PDF string literal, encoded as WinAnsi (octal escapes for bytes > 0x7F). */
 function pdfString(text: string): string {
-  const ascii = text.replace(/[^\x20-\x7E]/g, "?");
-  return `(${ascii.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)")})`;
+  let out = "";
+  for (const ch of text) {
+    const code = ch.codePointAt(0)!;
+    if (ch === "\\") out += "\\\\";
+    else if (ch === "(") out += "\\(";
+    else if (ch === ")") out += "\\)";
+    else if (code >= 0x20 && code <= 0x7e) out += ch;
+    else if (WIN_ANSI[ch] !== undefined) out += "\\" + WIN_ANSI[ch]!.toString(8).padStart(3, "0");
+    else if (code >= 0xa0 && code <= 0xff) out += "\\" + code.toString(8).padStart(3, "0");
+    else out += "?";
+  }
+  return `(${out})`;
 }
 
 /** Approximate Helvetica text width in points (used to truncate cells). */
@@ -86,8 +130,8 @@ export class PdfBuilder {
     const parts: string[] = [];
     parts.push(`1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n`);
     parts.push(`2 0 obj\n<< /Type /Pages /Kids [${pageObjectIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${this.pages.length} >>\nendobj\n`);
-    parts.push(`3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n`);
-    parts.push(`4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n`);
+    parts.push(`3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n`);
+    parts.push(`4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n`);
     pageObjectIds.forEach((id, index) => {
       parts.push(`${id} 0 obj\n${pageObjects[index]}\nendobj\n`);
       const stream = contentStreams[index]!;
