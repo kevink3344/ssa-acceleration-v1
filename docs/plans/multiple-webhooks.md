@@ -161,7 +161,7 @@ export async function validateStudentId(studentId: string) {
 | Any `verified` | `verified` (canvasId from the primary endpoint if it verified, else the first that did) |
 | No verified, any `invalid` | `invalid` |
 | All `error` | `error` |
-| No active endpoints | `unverified` |
+| No active endpoints | `assumed` (accepted without validation — recorded as not validated) |
 
 Under reading **B**, the merge changes to "the primary endpoint's verdict wins; others are
 recorded only" — a one-function change.

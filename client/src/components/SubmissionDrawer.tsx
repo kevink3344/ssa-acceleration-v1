@@ -285,12 +285,12 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                     className={
                       verify.data.status === "verified"
                         ? "wcpss-pill wcpss-pill--filled"
-                        : verify.data.status === "invalid"
+                        : verify.data.status === "invalid" || verify.data.status === "assumed"
                           ? "wcpss-pill wcpss-pill--vacant"
                           : "wcpss-pill wcpss-pill--neutral"
                     }
                   >
-                    {verify.data.status} · {verify.data.latencyMs} ms
+                    {verify.data.status === "assumed" ? "not validated" : verify.data.status} · {verify.data.latencyMs} ms
                   </span>
                 )}
               </div>

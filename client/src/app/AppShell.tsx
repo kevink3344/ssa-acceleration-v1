@@ -1,13 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import {
   ArrowLeftRight,
   CheckCircle2,
   LayoutDashboard,
+  LogOut,
+  Menu,
+  Moon,
   PanelLeft,
   PieChart,
   ScrollText,
   Settings,
+  Sun,
   Table2,
   Webhook,
   type LucideIcon
@@ -15,6 +19,7 @@ import {
 import { useHealth } from "../api/useHealth.js";
 import { useWindows } from "../api/hooks.js";
 import { useAuth } from "./AuthContext.js";
+import { applyTheme, readTheme, saveTheme, type Theme } from "./theme.js";
 
 interface NavItem {
   to: string;
@@ -47,6 +52,8 @@ function readCollapsed(): boolean {
 
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [theme, setTheme] = useState<Theme>(readTheme);
   const health = useHealth();
   const { user, logout, isAdmin } = useAuth();
   const windows = useWindows(Boolean(user));
@@ -55,6 +62,27 @@ export function AppShell() {
     ? `${activeWindow.label} · ${activeWindow.status === "open" ? "window open" : activeWindow.status}`
     : null;
   const nav = NAV.filter((item) => !item.adminOnly || isAdmin);
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  function toggleTheme() {
+    setTheme((prev) => {
+      const next: Theme = prev === "dark" ? "light" : "dark";
+      saveTheme(next);
+      return next;
+    });
+  }
+
+  // Close the mobile drawer when the viewport grows past the breakpoint.
+  useEffect(() => {
+    function onResize() {
+      if (window.innerWidth > 900) setMobileOpen(false);
+    }
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   function toggle() {
     setCollapsed((prev) => {
@@ -80,7 +108,12 @@ export function AppShell() {
     health.data?.database === "up" ? "is-ok" : health.data?.database === "not_configured" ? "is-warn" : "";
 
   return (
-    <div className={collapsed ? "app is-collapsed" : "app"}>
+    <div
+      className={
+        (collapsed ? "app is-collapsed" : "app") + (mobileOpen ? " is-mobile-open" : "")
+      }
+    >
+      {mobileOpen && <div className="scrim side-scrim" onClick={() => setMobileOpen(false)} />}
       <aside className="side" id="app-side">
         <div className="side__brand">
           <img src="/wcpss_logo.svg" alt="Wake County Public Schools" />
@@ -95,6 +128,7 @@ export function AppShell() {
                 className={({ isActive }) => (isActive ? "side__link is-active" : "side__link")}
                 data-tip={item.label}
                 aria-label={item.label}
+                onClick={() => setMobileOpen(false)}
               >
                 <span className="ico" aria-hidden="true">
                   <item.icon size={16} strokeWidth={2} />
@@ -128,7 +162,18 @@ export function AppShell() {
         <div className="topbar-orange" />
         <header className="appbar">
           <button
-            className="side-toggle"
+            className="side-toggle side-toggle--mobile"
+            type="button"
+            onClick={() => setMobileOpen((open) => !open)}
+            aria-controls="app-side"
+            aria-expanded={mobileOpen}
+            title={mobileOpen ? "Close menu" : "Open menu"}
+            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+          >
+            <Menu size={19} aria-hidden="true" />
+          </button>
+          <button
+            className="side-toggle side-toggle--desktop"
             type="button"
             onClick={toggle}
             aria-controls="app-side"
@@ -139,7 +184,10 @@ export function AppShell() {
             <PanelLeft size={17} aria-hidden="true" />
           </button>
           <div>
-            <div className="appbar__crumb">SSA Acceleration</div>
+            <div className="appbar__crumb">
+              <span className="appbar__crumb-full">SSA Acceleration</span>
+              <span className="appbar__crumb-short">SSA</span>
+            </div>
             <div className="appbar__title">Dashboard</div>
           </div>
           <div className="appbar__user">
@@ -156,8 +204,23 @@ export function AppShell() {
                   {user.firstName.charAt(0)}
                   {user.lastName.charAt(0)}
                 </div>
-                <button className="wcpss-btn wcpss-btn--ghost wcpss-btn--sm" onClick={() => void logout()}>
-                  Sign out
+                <button
+                  className="icon-btn"
+                  type="button"
+                  onClick={toggleTheme}
+                  title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+                  aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+                >
+                  {theme === "dark" ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
+                </button>
+                <button
+                  className="icon-btn"
+                  type="button"
+                  onClick={() => void logout()}
+                  title="Sign out"
+                  aria-label="Sign out"
+                >
+                  <LogOut size={17} aria-hidden="true" />
                 </button>
               </>
             )}

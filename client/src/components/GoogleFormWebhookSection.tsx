@@ -2,6 +2,7 @@ import { useState } from "react";
 import { isApiError } from "../app/AuthContext.js";
 import { useTestGoogleWebhook } from "../api/hooks.js";
 import { FormAlert } from "./AuthLayout.js";
+import { CollapsibleCard } from "./CollapsibleCard.js";
 
 const FORM_KEYS = [
   { value: "ssa-standard-2027", label: "Standard (Leadership, Modified, Tracks 1–3, Traditional)" },
@@ -35,17 +36,23 @@ export function GoogleFormWebhookSection() {
   }
 
   return (
-    <div className="wcpss-card" id="google-form-webhook">
-      <div className="wcpss-card__head">
-        <div>
-          <div className="wcpss-card__title">Google Forms webhook</div>
-          <div className="wcpss-card__sub">
-            Send a sample submission through the intake path to test the Apps Script connection
-          </div>
-        </div>
-      </div>
-
-      <div className="wcpss-card__body wcpss-stack">
+    <CollapsibleCard
+      id="google-form-webhook"
+      title="Google Forms webhook"
+      subtitle="Send a sample submission through the intake path to test the Apps Script connection"
+      footer={
+        <>
+          <span>The test creates a normal submission and is recorded in the Webhook Log.</span>
+          <button
+            className="wcpss-btn"
+            disabled={test.isPending || !name.trim()}
+            onClick={() => void send()}
+          >
+            {test.isPending ? "Sending…" : "Send test webhook"}
+          </button>
+        </>
+      }
+    >
         {error && <FormAlert tone="error">{error}</FormAlert>}
         {result && (
           <FormAlert tone="success">
@@ -89,18 +96,6 @@ export function GoogleFormWebhookSection() {
             </select>
           </div>
         </div>
-      </div>
-
-      <div className="wcpss-card__foot">
-        <span>The test creates a normal submission and is recorded in the Webhook Log.</span>
-        <button
-          className="wcpss-btn"
-          disabled={test.isPending || !name.trim()}
-          onClick={() => void send()}
-        >
-          {test.isPending ? "Sending…" : "Send test webhook"}
-        </button>
-      </div>
-    </div>
+    </CollapsibleCard>
   );
 }

@@ -20,7 +20,7 @@ export interface Submission {
   studentGradeLevel: string | null;
   studentId: string;
   studentCanvasId: string | null;
-  studentIdVerified: "verified" | "invalid" | "unverified" | "error";
+  studentIdVerified: "verified" | "invalid" | "unverified" | "error" | "assumed";
   studentIdCheckedAt: string | null;
   studentIdCheckError: string | null;
   parentName: string;

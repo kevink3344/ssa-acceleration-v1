@@ -11,6 +11,7 @@ import { FormAlert } from "../components/AuthLayout.js";
 import { StudentIdWebhookSection } from "../components/StudentIdWebhookSection.js";
 import { GoogleFormWebhookSection } from "../components/GoogleFormWebhookSection.js";
 import { UsersSection } from "../components/UsersSection.js";
+import { CollapsibleCard } from "../components/CollapsibleCard.js";
 
 /** ISO timestamp -> value for <input type="datetime-local"> in local time. */
 function toLocalInput(iso: string): string {
@@ -275,19 +276,16 @@ export function SettingsPage() {
       </div>
 
       <div className="wcpss-stack" style={{ gap: 16 }}>
-        <div className="wcpss-card">
-          <div className="wcpss-card__head">
-            <div>
-              <div className="wcpss-card__title">Submission windows</div>
-              <div className="wcpss-card__sub">
-                One row per school year · dates are kept for every year, never overwritten
-              </div>
-            </div>
+        <CollapsibleCard
+          title="Submission windows"
+          subtitle="One row per school year · dates are kept for every year, never overwritten"
+          actions={
             <button className="wcpss-btn wcpss-btn--ghost wcpss-btn--sm" onClick={() => setAdding(true)}>
               + Add school year
             </button>
-          </div>
-          <div className="wcpss-card__body wcpss-stack">
+          }
+          footer={<span>Changes are recorded in the Audit Trail</span>}
+        >
             {active && (
               <div className="wcpss-notice">
                 <div>
@@ -353,11 +351,7 @@ export function SettingsPage() {
               Editing a past year’s dates does not re-evaluate existing submissions — each submission keeps the
               window status it had when it was received.
             </div>
-          </div>
-          <div className="wcpss-card__foot">
-            <span>Changes are recorded in the Audit Trail</span>
-          </div>
-        </div>
+        </CollapsibleCard>
 
         {editing && <WindowEditor window={editing} onClose={() => setEditing(null)} />}
         {adding && <AddYearForm onDone={() => setAdding(false)} />}

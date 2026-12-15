@@ -1,5 +1,18 @@
-import { describe, expect, it } from "vitest";
-import { mergeResults, type EndpointResult } from "./student-id.js";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("../db/pool.js", () => ({
+  query: vi.fn(),
+  getPool: vi.fn()
+}));
+vi.mock("../routes/settings.js", () => ({
+  studentIdSamplePayload: vi.fn(async () => ({ studentId: "4196783473" }))
+}));
+vi.mock("./webhooks.js", () => ({
+  activeWebhooks: vi.fn(async () => []),
+  recordCheck: vi.fn()
+}));
+
+import { mergeResults, validateStudentId, type EndpointResult } from "./student-id.js";
 
 function result(name: string, status: EndpointResult["status"], extra: Partial<EndpointResult> = {}): EndpointResult {
   return {
@@ -12,6 +25,15 @@ function result(name: string, status: EndpointResult["status"], extra: Partial<E
     ...extra
   };
 }
+
+describe("validateStudentId", () => {
+  it("accepts the ID as assumed when no webhook is active", async () => {
+    const result = await validateStudentId("4196783473");
+    expect(result.status).toBe("assumed");
+    expect(result.results).toEqual([]);
+    expect(result.error).toMatch(/No active Student ID webhook/);
+  });
+});
 
 describe("mergeResults", () => {
   it("returns unverified when nothing was called", () => {

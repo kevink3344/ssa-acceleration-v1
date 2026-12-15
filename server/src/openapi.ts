@@ -500,7 +500,7 @@ export function buildOpenApiDocument() {
       "/api/submissions/{id}/verify-student-id": {
         post: {
           tags: ["Submissions"],
-          summary: "Re-run Student ID validation against the active webhooks",
+          summary: "Re-run Student ID validation against the active webhooks (returns assumed when none are active)",
           security: [{ bearerAuth: [] }],
           parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
           responses: { "200": { description: "Validation result" } }

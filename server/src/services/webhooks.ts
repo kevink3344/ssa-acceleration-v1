@@ -60,6 +60,11 @@ export async function activeWebhooks(): Promise<WebhookConfig[]> {
     `SELECT * FROM dbo.student_id_webhooks WHERE is_active = 1 ORDER BY sort_order, id`
   );
   if (rows.recordset.length === 0) {
+    // Only fall back to the environment URL when the table has no rows at all
+    // (a fresh database before the backfill runs). If rows exist and every one
+    // is toggled off, the admin has deliberately disabled validation.
+    const any = await query<{ n: number }>(`SELECT COUNT(*) AS n FROM dbo.student_id_webhooks`);
+    if ((any.recordset[0]?.n ?? 0) > 0) return [];
     const fallback = env.STUDENT_ID_WEBHOOK_URL.trim();
     if (!fallback) return [];
     return [

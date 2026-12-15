@@ -3,8 +3,11 @@ import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router-dom";
 import { App } from "./app/App.js";
+import { applyTheme, readTheme } from "./app/theme.js";
 import "./styles/wcpss.css";
 import "./styles/app.css";
+
+applyTheme(readTheme());
 
 const queryClient = new QueryClient({
   defaultOptions: {

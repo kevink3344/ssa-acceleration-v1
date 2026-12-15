@@ -192,7 +192,7 @@ export function SubmissionsPage() {
       </div>
 
       <div className="wcpss-table-wrap">
-        <table className="wcpss-table wcpss-table--clickable">
+        <table className="wcpss-table wcpss-table--clickable wcpss-table--cards">
           <caption>
             {list.data
               ? `Showing ${list.data.submissions.length === 0 ? 0 : (list.data.page - 1) * list.data.limit + 1}–${
@@ -251,31 +251,35 @@ export function SubmissionsPage() {
                   }
                 }}
               >
-                <td>
+                <td data-label="Student">
                   <span className="wcpss-cell-title">
                     {s.studentLastName}, {s.studentFirstName}
                   </span>
                   <span className="wcpss-cell-sub">{s.homeroomTeacher ?? "—"}</span>
                 </td>
-                <td className="wcpss-mono">
+                <td className="wcpss-mono" data-label="Student ID">
                   {s.studentId}
                   <VerifiedMark submission={s} />
                 </td>
-                <td>{s.studentGradeLevel ?? "—"}</td>
-                <td>
+                <td data-label="Grade">{s.studentGradeLevel ?? "—"}</td>
+                <td data-label="Calendar">
                   <span className="wcpss-pill wcpss-pill--neutral">{s.calendarType}</span>
                 </td>
-                <td>{s.requestArea}</td>
-                {isStaff && <td>{s.schoolName ?? <span className="wcpss-pill wcpss-pill--vacant">{s.schoolNameRaw}</span>}</td>}
-                <td>{s.parentName}</td>
-                <td className="wcpss-mono">{formatDate(s.receivedAt)}</td>
-                <td>
+                <td data-label="Area">{s.requestArea}</td>
+                {isStaff && (
+                  <td data-label="School">
+                    {s.schoolName ?? <span className="wcpss-pill wcpss-pill--vacant">{s.schoolNameRaw}</span>}
+                  </td>
+                )}
+                <td data-label="Parent">{s.parentName}</td>
+                <td className="wcpss-mono" data-label="Received">{formatDate(s.receivedAt)}</td>
+                <td data-label="Status">
                   <StatusPill submission={s} />
                 </td>
-                <td>
+                <td data-label="Qualified">
                   <QualifiedPill value={s.qualified} />
                 </td>
-                <td>
+                <td data-label="Permission">
                   <PermissionPill value={s.parentPermission} />
                 </td>
               </tr>

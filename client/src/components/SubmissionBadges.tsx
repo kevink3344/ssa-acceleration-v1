@@ -5,7 +5,15 @@ import type { Submission } from "../api/submissions.js";
 export function VerifiedBadge({ submission }: { submission: Pick<Submission, "studentIdVerified" | "studentIdCheckedAt" | "studentIdCheckError"> }) {
   const state = submission.studentIdVerified;
   const tone =
-    state === "verified" ? "" : state === "invalid" ? "verified--invalid" : state === "error" ? "verified--error" : "verified--unknown";
+    state === "verified"
+      ? ""
+      : state === "invalid"
+        ? "verified--invalid"
+        : state === "error"
+          ? "verified--error"
+          : state === "assumed"
+            ? "verified--assumed"
+            : "verified--unknown";
   const label =
     state === "verified"
       ? "Student ID verified"
@@ -13,7 +21,9 @@ export function VerifiedBadge({ submission }: { submission: Pick<Submission, "st
         ? "Student ID not found"
         : state === "error"
           ? `Validation error${submission.studentIdCheckError ? `: ${submission.studentIdCheckError}` : ""}`
-          : "Student ID not yet verified";
+          : state === "assumed"
+            ? "Student ID accepted without validation — no active webhook"
+            : "Student ID not yet verified";
   const when = submission.studentIdCheckedAt
     ? ` · ${new Date(submission.studentIdCheckedAt).toLocaleString()}`
     : "";
@@ -31,7 +41,15 @@ export function VerifiedBadge({ submission }: { submission: Pick<Submission, "st
 export function VerifiedMark({ submission }: { submission: Pick<Submission, "studentIdVerified" | "studentIdCheckedAt" | "studentIdCheckError"> }) {
   const state = submission.studentIdVerified;
   const tone =
-    state === "verified" ? "is-verified" : state === "invalid" ? "is-invalid" : state === "error" ? "is-error" : "is-unknown";
+    state === "verified"
+      ? "is-verified"
+      : state === "invalid"
+        ? "is-invalid"
+        : state === "error"
+          ? "is-error"
+          : state === "assumed"
+            ? "is-assumed"
+            : "is-unknown";
   const label =
     state === "verified"
       ? "Student ID verified"
@@ -39,13 +57,15 @@ export function VerifiedMark({ submission }: { submission: Pick<Submission, "stu
         ? "Student ID not found"
         : state === "error"
           ? `Validation error${submission.studentIdCheckError ? `: ${submission.studentIdCheckError}` : ""}`
-          : "Student ID not yet verified";
+          : state === "assumed"
+            ? "Student ID accepted without validation — no active webhook"
+            : "Student ID not yet verified";
   const when = submission.studentIdCheckedAt
     ? ` · ${new Date(submission.studentIdCheckedAt).toLocaleString()}`
     : "";
   return (
     <span className={`verified-mark ${tone}`} title={`${label}${when}`} aria-label={label} role="img">
-      {state === "verified" && <Check strokeWidth={3.6} aria-hidden="true" />}
+      {(state === "verified" || state === "assumed") && <Check strokeWidth={3.6} aria-hidden="true" />}
       {state === "invalid" && <X strokeWidth={3} aria-hidden="true" />}
     </span>
   );

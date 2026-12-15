@@ -12,6 +12,7 @@ import {
   type UserUpdate
 } from "../api/hooks.js";
 import { FormAlert } from "./AuthLayout.js";
+import { CollapsibleCard } from "./CollapsibleCard.js";
 
 type StatusFilter = "" | "pending_approval" | "active" | "rejected" | "disabled" | "pending_email";
 
@@ -612,15 +613,13 @@ export function UsersSection() {
   }
 
   return (
-    <div className="wcpss-card" id="users">
-      <div className="wcpss-card__head">
-        <div>
-          <div className="wcpss-card__title">Users</div>
-          <div className="wcpss-card__sub">
-            Approve new school staff and manage roles · approving grants access to that school’s submissions only
-          </div>
-        </div>
-        <div className="wcpss-row">
+    <>
+    <CollapsibleCard
+      id="users"
+      title="Users"
+      subtitle="Approve new school staff and manage roles · approving grants access to that school’s submissions only"
+      actions={
+        <>
           <span
             className={pendingCount > 0 ? "wcpss-pill wcpss-pill--accent" : "wcpss-pill wcpss-pill--filled"}
           >
@@ -629,10 +628,10 @@ export function UsersSection() {
           <button className="wcpss-btn wcpss-btn--ghost wcpss-btn--sm" onClick={() => setAdding(true)}>
             <Plus size={14} aria-hidden="true" /> Add user
           </button>
-        </div>
-      </div>
-
-      <div className="wcpss-card__body wcpss-stack">
+        </>
+      }
+      footer={<span>Approvals, rejections, and role changes are recorded in the Audit Trail</span>}
+    >
         {pendingCount > 0 && status !== "pending_approval" && (
           <div className="wcpss-notice">
             <div>
@@ -770,14 +769,9 @@ export function UsersSection() {
             </div>
           )}
         </div>
-      </div>
-
-      <div className="wcpss-card__foot">
-        <span>Approvals, rejections, and role changes are recorded in the Audit Trail</span>
-      </div>
-
-      {selectedId !== null && <UserDrawer userId={selectedId} onClose={() => setSelectedId(null)} />}
-      {adding && <AddUserDrawer onClose={() => setAdding(false)} />}
-    </div>
+    </CollapsibleCard>
+    {selectedId !== null && <UserDrawer userId={selectedId} onClose={() => setSelectedId(null)} />}
+    {adding && <AddUserDrawer onClose={() => setAdding(false)} />}
+    </>
   );
 }

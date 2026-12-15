@@ -15,7 +15,7 @@ export interface EndpointResult {
 }
 
 export interface StudentIdValidation {
-  status: "verified" | "invalid" | "unverified" | "error";
+  status: "verified" | "invalid" | "unverified" | "error" | "assumed";
   canvasId: string | null;
   error: string | null;
   latencyMs: number;
@@ -138,7 +138,15 @@ export function mergeResults(results: EndpointResult[]): Omit<StudentIdValidatio
 export async function validateStudentId(studentId: string): Promise<StudentIdValidation> {
   const hooks = await activeWebhooks();
   if (hooks.length === 0) {
-    return { status: "unverified", canvasId: null, error: null, latencyMs: 0, results: [] };
+    // No webhook is active: accept the ID as valid, but record that it was
+    // not actually checked against real data.
+    return {
+      status: "assumed",
+      canvasId: null,
+      error: "No active Student ID webhook — ID accepted without validation.",
+      latencyMs: 0,
+      results: []
+    };
   }
   const payload = await samplePayload();
   const settled = await Promise.allSettled(hooks.map((h) => callEndpoint(h, studentId, payload)));

@@ -12,6 +12,7 @@ import {
   type WebhookInput
 } from "../api/hooks.js";
 import { FormAlert } from "./AuthLayout.js";
+import { CollapsibleCard } from "./CollapsibleCard.js";
 
 const EMPTY_FORM: WebhookInput = { name: "", url: "", timeoutMs: 10000, authHeader: "", authValue: "", isActive: true };
 
@@ -443,25 +444,45 @@ export function StudentIdWebhookSection() {
   }
 
   return (
-    <div className="wcpss-card" id="student-id-webhook">
-      <div className="wcpss-card__head">
-        <div>
-          <div className="wcpss-card__title">Student ID webhook</div>
-          <div className="wcpss-card__sub">
-            Outbound validation of submitted Student IDs · every active endpoint is called; an ID is verified if any
-            says Yes
-          </div>
-        </div>
+    <>
+    <CollapsibleCard
+      id="student-id-webhook"
+      title="Student ID webhook"
+      subtitle="Outbound validation of submitted Student IDs · every active endpoint is called; an ID is verified if any says Yes"
+      actions={
         <span className={activeCount > 0 ? "wcpss-pill wcpss-pill--filled" : "wcpss-pill wcpss-pill--vacant"}>
           {activeCount} of {list.length} active
         </span>
-      </div>
-
-      <div className="wcpss-card__body wcpss-stack">
+      }
+      footer={
+        <>
+          <span>Open a row to see its URL, test it, or edit it. Changes are recorded in the Audit Trail.</span>
+          <div className="wcpss-row">
+            <button
+              className="wcpss-btn wcpss-btn--ghost"
+              disabled={testAll.isPending || activeCount === 0}
+              onClick={() => testAll.mutate()}
+            >
+              {testAll.isPending ? "Testing…" : "Test all active"}
+            </button>
+            <button
+              className="wcpss-btn"
+              onClick={() => {
+                setSelected(null);
+                setAdding(true);
+              }}
+            >
+              + Add webhook
+            </button>
+          </div>
+        </>
+      }
+    >
         {actionError && <FormAlert tone="error">{actionError}</FormAlert>}
         {activeCount === 0 && (
           <FormAlert tone="info">
-            No endpoints are active — validation is skipped and IDs are stored as <b>Unverified</b>.
+            No endpoints are active — Student IDs are accepted as valid but recorded as{" "}
+            <b>Not validated</b> (no real check was performed).
           </FormAlert>
         )}
         {activeCount > 1 && (
@@ -570,29 +591,7 @@ export function StudentIdWebhookSection() {
             ))}
           </div>
         )}
-      </div>
-
-      <div className="wcpss-card__foot">
-        <span>Open a row to see its URL, test it, or edit it. Changes are recorded in the Audit Trail.</span>
-        <div className="wcpss-row">
-          <button
-            className="wcpss-btn wcpss-btn--ghost"
-            disabled={testAll.isPending || activeCount === 0}
-            onClick={() => testAll.mutate()}
-          >
-            {testAll.isPending ? "Testing…" : "Test all active"}
-          </button>
-          <button
-            className="wcpss-btn"
-            onClick={() => {
-              setSelected(null);
-              setAdding(true);
-            }}
-          >
-            + Add webhook
-          </button>
-        </div>
-      </div>
+    </CollapsibleCard>
 
       {(selected || adding) && (
         <WebhookDrawer
@@ -603,6 +602,6 @@ export function StudentIdWebhookSection() {
           }}
         />
       )}
-    </div>
+    </>
   );
 }
