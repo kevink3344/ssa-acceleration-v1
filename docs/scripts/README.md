@@ -109,9 +109,16 @@ Do this once for **each** form (standard and Track 4):
    match the table in §2.
 5. **Triggers** (clock icon) → **Add trigger** → `onFormSubmit` → event source
    **From form** → **On form submit** → Save. Approve the permission prompt.
-6. Test without touching the real form: select `testWebhook` → **Run**. It posts a
+6. **Auto open/close:** add a second trigger → `syncFormOpenState` → **Time-driven**
+   → **Every 15 minutes** (or Every hour). It calls
+   `GET /api/webhook/google/status?form_key=…` and opens/closes the form to match the
+   active submission window. Google Forms cannot check an API while a respondent is on
+   the page, so the form can be up to one trigger interval behind the window's
+   open/close instant; submissions in that gap are still accepted and flagged
+   `outside` the window.
+7. Test without touching the real form: select `testWebhook` → **Run**. It posts a
    sample submission and logs the response.
-7. Submit the form once and open **Executions** — a green run means the API returned
+8. Submit the form once and open **Executions** — a green run means the API returned
    `201`. Then check **Admin → Webhook Log** in the app.
 
 ---

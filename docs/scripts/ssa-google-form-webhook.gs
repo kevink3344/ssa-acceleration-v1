@@ -27,7 +27,12 @@
  *    ids match the FIELD_MAP below.
  * 4. Triggers (clock icon) → Add trigger → onFormSubmit → From form →
  *    On form submit → Save. Approve the permission prompt.
- * 5. Submit the form once and check Executions; then look at Admin → Webhook Log.
+ * 5. Add a second trigger: syncFormOpenState → Time-driven → Every 15 minutes
+ *    (or Every hour). It opens/closes the form to match the active submission
+ *    window in the app. Expect up to one interval of lag at the open/close
+ *    instant; submissions in that gap are still accepted and flagged outside
+ *    the window.
+ * 6. Submit the form once and check Executions; then look at Admin → Webhook Log.
  *
  * ── What it sends ───────────────────────────────────────────────────────────
  * The API expects flat field names, not Google's question titles, so this
@@ -260,4 +265,45 @@ function testWebhook() {
     ]
   };
   console.log(postToApi(payload));
+}
+
+// ── Auto open/close from the submission window ──────────────────────────────
+/**
+ * Asks the API whether this form should be accepting responses right now
+ * (based on the active submission window) and toggles the form to match.
+ *
+ * Run it from a time-driven trigger (Triggers → Add trigger → syncFormOpenState
+ * → Time-driven → Every 15 minutes or Every hour). Google Forms cannot check an
+ * API while a respondent is on the page, so the form can be up to one trigger
+ * interval behind the window's open/close instant.
+ */
+function syncFormOpenState() {
+  if (!CONFIG.apiBaseUrl) throw new Error('SSA_API_BASE_URL is not set in Script properties.');
+  if (!CONFIG.webhookSecret) throw new Error('SSA_WEBHOOK_SECRET is not set in Script properties.');
+
+  const url =
+    CONFIG.apiBaseUrl.replace(/\/$/, '') +
+    '/api/webhook/google/status?form_key=' +
+    encodeURIComponent(CONFIG.formKey);
+  const response = UrlFetchApp.fetch(url, {
+    method: 'get',
+    headers: { 'X-Webhook-Secret': CONFIG.webhookSecret },
+    muteHttpExceptions: true
+  });
+  const status = response.getResponseCode();
+  const body = response.getContentText();
+  if (status !== 200) {
+    throw new Error('Status check failed (' + status + '): ' + body);
+  }
+
+  const result = JSON.parse(body);
+  const form = FormApp.getActiveForm();
+  const currentlyOpen = form.isAcceptingResponses();
+  if (currentlyOpen !== result.open) {
+    form.setAcceptingResponses(result.open);
+    console.log('Form ' + (result.open ? 'OPENED' : 'CLOSED') + ' — ' + result.reason);
+  } else {
+    console.log('Form already ' + (result.open ? 'open' : 'closed') + ' — ' + result.reason);
+  }
+  return result;
 }

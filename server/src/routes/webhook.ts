@@ -5,8 +5,10 @@ import { env } from "../config/env.js";
 import { clientIp, requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/errors.js";
 import { validateBody } from "../middleware/validate.js";
+import { query } from "../db/pool.js";
 import { hashPayload, recordWebhookEvent } from "../db/webhook-events.js";
 import { handleGoogleWebhookPayload, type IntakeOutcome } from "../webhook/intake.js";
+import { resolveSchoolYear } from "../services/windows.js";
 
 export const webhookRouter: Router = Router();
 
@@ -182,3 +184,70 @@ webhookRouter.post(
     }
   }
 );
+
+/**
+ * PUBLIC (secret-guarded): GET /api/webhook/google/status?form_key=ssa-standard
+ *
+ * Tells the Apps Script whether the form should be accepting responses right
+ * now, based on the active submission window and the form's calendar scope
+ * (standard vs Track 4). The script calls this on a time-driven trigger and
+ * toggles the form's "accepting responses" setting accordingly.
+ *
+ * Returns: { form_key, school_year, open, window_opens, window_closes, reason }
+ */
+webhookRouter.get("/google/status", async (req, res, next) => {
+  try {
+    if (!secretsMatch(env.GOOGLE_FORMS_WEBHOOK_SECRET, req.header("x-webhook-secret"))) {
+      throw new HttpError(401, "INVALID_SECRET", "Invalid or missing webhook secret.");
+    }
+    const formKey = typeof req.query["form_key"] === "string" ? req.query["form_key"].trim() : "";
+    if (!formKey) {
+      throw new HttpError(422, "VALIDATION_FAILED", "Provide a form_key query parameter.");
+    }
+
+    const form = (
+      await query<{ id: number; form_key: string; school_year: string; calendar_scope: string; status: string }>(
+        `SELECT id, form_key, school_year, calendar_scope, status FROM dbo.forms WHERE form_key = @key`,
+        { key: formKey }
+      )
+    ).recordset[0];
+    if (!form) {
+      throw new HttpError(404, "FORM_NOT_FOUND", `No form is registered with key "${formKey}".`);
+    }
+
+    const { year, window } = await resolveSchoolYear();
+    if (!window) {
+      res.json({
+        form_key: form.form_key,
+        school_year: year,
+        open: false,
+        window_opens: null,
+        window_closes: null,
+        reason: "No submission window is configured."
+      });
+      return;
+    }
+
+    const track4 = form.calendar_scope === "track4";
+    const opens = track4 ? window.track4_opens : window.standard_opens;
+    const closes = track4 ? window.track4_closes : window.standard_closes;
+    const now = Date.now();
+    const open = now >= opens.getTime() && now <= closes.getTime();
+    const reason = open
+      ? "Within the submission window."
+      : now < opens.getTime()
+        ? "The submission window has not opened yet."
+        : "The submission window has closed.";
+
+    res.json({
+      form_key: form.form_key,
+      school_year: year,
+      open,
+      window_opens: opens.toISOString(),
+      window_closes: closes.toISOString(),
+      reason
+    });
+  } catch (err) {
+    next(err);
+  }
+});

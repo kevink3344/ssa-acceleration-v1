@@ -564,6 +564,17 @@ export function buildOpenApiDocument() {
           responses: { "200": { description: "Validation checks, newest first" } }
         }
       },
+      "/api/webhook/google/status": {
+        get: {
+          tags: ["Webhook"],
+          summary: "Whether a form should be open now (from the active submission window)",
+          parameters: [
+            { name: "form_key", in: "query", required: true, schema: { type: "string" } },
+            { name: "x-webhook-secret", in: "header", required: true, schema: { type: "string" } }
+          ],
+          responses: { "200": { description: "Form open state" }, "401": { description: "Invalid secret" }, "404": { description: "Unknown form_key" } }
+        }
+      },
       "/api/webhook/google/test": {
         post: {
           tags: ["Admin"],
