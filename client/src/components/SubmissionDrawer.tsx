@@ -327,11 +327,6 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                   </span>
                 )}
               </div>
-              </div>
-              )}
-
-              {tab === "details" && (
-              <div className="drawer-panel" role="tabpanel" aria-label="Submission Details">
               <fieldset className="fieldset">
                 <legend>School staff review</legend>
                 <div className="wcpss-field">
@@ -429,7 +424,11 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                   />
                 </div>
               </fieldset>
+              </div>
+              )}
 
+              {tab === "details" && (
+              <div className="drawer-panel" role="tabpanel" aria-label="Submission Details">
               {isStaff && (
                 <fieldset className="fieldset">
                   <legend>Submission details (SSA staff)</legend>
