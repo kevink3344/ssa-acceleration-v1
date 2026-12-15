@@ -1,17 +1,22 @@
 import type { ReactNode } from "react";
+import { usePublicStats } from "../api/useHealth.js";
 
 /** Split auth layout: WCPSS brand panel on the left, form on the right. */
 export function AuthLayout({
   eyebrow,
   headline,
   children,
-  facts
+  facts,
+  showStats
 }: {
   eyebrow: string;
   headline: string;
   children: ReactNode;
   facts?: Array<{ label: string; value: string }>;
+  showStats?: boolean;
 }) {
+  const stats = usePublicStats();
+  const format = (n: number) => n.toLocaleString("en-US");
   return (
     <div className="auth">
       <aside className="auth__aside">
@@ -34,8 +39,20 @@ export function AuthLayout({
               ))}
             </div>
           )}
+          {showStats && (
+            <div className="auth__stats" aria-label="SSA Acceleration statistics">
+              <div className="auth__stat">
+                <span className="auth__stat-value">{stats.data ? format(stats.data.schools) : "—"}</span>
+                <span className="auth__stat-label">Schools</span>
+              </div>
+              <div className="auth__stat">
+                <span className="auth__stat-value">{stats.data ? format(stats.data.submissions) : "—"}</span>
+                <span className="auth__stat-label">Submissions</span>
+              </div>
+            </div>
+          )}
         </div>
-        <div style={{ fontSize: 11.5, color: "#a9c6dd" }}>
+        <div style={{ fontSize: 11.5, color: "#a9c6dd", textAlign: "center" }}>
           Wake County Public School System · Office of Advanced Learning
         </div>
       </aside>

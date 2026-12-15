@@ -30,7 +30,7 @@ const NAV: NavItem[] = [
   { to: "/reports", label: "Reports", icon: PieChart, enabled: false },
   { to: "/webhook-log", label: "Webhook Log", icon: Webhook, enabled: true, adminOnly: true },
   { to: "/approvals", label: "Approvals", icon: CheckCircle2, enabled: true, adminOnly: true },
-  { to: "/school-matching", label: "School Matching", icon: ArrowLeftRight, enabled: false },
+  { to: "/school-matching", label: "School Matching", icon: ArrowLeftRight, enabled: true, adminOnly: true },
   { to: "/settings", label: "Settings", icon: Settings, enabled: true, adminOnly: true },
   { to: "/audit", label: "Audit Trail", icon: ScrollText, enabled: false }
 ];

@@ -32,6 +32,7 @@ export function SignInPage() {
     <AuthLayout
       eyebrow="Single Subject Acceleration"
       headline="One place for every SSA test request."
+      showStats
       facts={[
         { label: "What you can do", value: "View submissions, mark qualified, record parent permission, leave comments" },
         { label: "School staff", value: "You only see requests for your own school" }

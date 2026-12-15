@@ -447,6 +447,103 @@ export function useTestGoogleWebhook() {
   });
 }
 
+export interface SchoolMatchReview {
+  id: number;
+  rawValue: string;
+  normalized: string;
+  suggestedSchoolId: number | null;
+  suggestedSchoolName: string | null;
+  confidence: number;
+  submissionId: number | null;
+  status: "pending" | "resolved" | "ignored";
+  createdAt: string;
+}
+
+export interface SchoolAlias {
+  id: number;
+  alias: string;
+  source: string;
+  schoolId: number;
+  schoolName: string;
+  createdAt: string;
+}
+
+export function useSchoolMatchReviews(status: "pending" | "resolved" | "ignored" = "pending") {
+  return useQuery({
+    queryKey: ["school-match-reviews", status],
+    queryFn: ({ signal }) =>
+      apiRequest<{ reviews: SchoolMatchReview[] }>(`/api/school-match/reviews?status=${status}`, {
+        signal,
+        token: getAccessToken()
+      })
+  });
+}
+
+export function useResolveSchoolMatch() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, schoolId, saveAlias }: { id: number; schoolId: number; saveAlias?: boolean }) =>
+      apiRequest<{ message: string; school: string; repointed: number }>(`/api/school-match/reviews/${id}/resolve`, {
+        method: "POST",
+        body: { schoolId, saveAlias: saveAlias !== false, repoint: true },
+        token: getAccessToken()
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["school-match-reviews"] });
+      qc.invalidateQueries({ queryKey: ["school-aliases"] });
+      qc.invalidateQueries({ queryKey: ["submissions"] });
+    }
+  });
+}
+
+export function useIgnoreSchoolMatch() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiRequest<{ message: string }>(`/api/school-match/reviews/${id}/ignore`, {
+        method: "POST",
+        body: {},
+        token: getAccessToken()
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["school-match-reviews"] })
+  });
+}
+
+export function useSchoolAliases() {
+  return useQuery({
+    queryKey: ["school-aliases"],
+    queryFn: ({ signal }) =>
+      apiRequest<{ aliases: SchoolAlias[] }>("/api/school-match/aliases", { signal, token: getAccessToken() })
+  });
+}
+
+export function usePreviewSchoolMatch() {
+  return useMutation({
+    mutationFn: (name: string) =>
+      apiRequest<{
+        schoolId: number | null;
+        schoolName: string | null;
+        method: string;
+        confidence: number;
+        accepted: boolean;
+        needsReview: boolean;
+      }>("/api/school-match/preview", { method: "POST", body: { name }, token: getAccessToken() })
+  });
+}
+
+export function useRequeueUnresolved() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiRequest<{ queued: number }>("/api/school-match/requeue-unresolved", {
+        method: "POST",
+        body: {},
+        token: getAccessToken()
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["school-match-reviews"] })
+  });
+}
+
 export function useCreateWindow() {
   const qc = useQueryClient();
   return useMutation({

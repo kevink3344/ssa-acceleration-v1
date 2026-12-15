@@ -16,6 +16,7 @@ import { healthRouter } from "./routes/health.js";
 import { schoolMatchRouter } from "./routes/school-match.js";
 import { schoolsRouter } from "./routes/schools.js";
 import { settingsRouter } from "./routes/settings.js";
+import { statsRouter } from "./routes/stats.js";
 import { webhooksRouter } from "./routes/student-id-webhooks.js";
 import { submissionsRouter } from "./routes/submissions.js";
 import { usersRouter } from "./routes/users.js";
@@ -66,6 +67,7 @@ export function createApp(): Express {
   // Served at /health (probes) and /api/health (the SPA, via the dev proxy).
   app.use(healthRouter);
   app.use("/api", healthRouter);
+  app.use("/api/stats", statsRouter);
 
   app.use("/api/auth", authRouter);
   app.use("/api/schools", schoolsRouter);

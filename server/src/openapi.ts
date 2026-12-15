@@ -122,6 +122,64 @@ export function buildOpenApiDocument() {
       "/api/auth/reset-password": {
         post: { tags: ["Auth"], summary: "Set a new password with a reset token", responses: { "200": { description: "Password updated" }, "400": { description: "Invalid token" } } }
       },
+      "/api/stats": {
+        get: {
+          tags: ["System"],
+          summary: "Public counts for the sign-in screen (active schools, total submissions)",
+          responses: { "200": { description: "Counts" } }
+        }
+      },
+      "/api/school-match/reviews": {
+        get: {
+          tags: ["Schools"],
+          summary: "School match review queue",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "status", in: "query", schema: { type: "string", enum: ["pending", "resolved", "ignored"] } }],
+          responses: { "200": { description: "Reviews" } }
+        }
+      },
+      "/api/school-match/reviews/{id}/resolve": {
+        post: {
+          tags: ["Schools"],
+          summary: "Confirm a school match",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          responses: { "200": { description: "Resolved" } }
+        }
+      },
+      "/api/school-match/reviews/{id}/ignore": {
+        post: {
+          tags: ["Schools"],
+          summary: "Ignore a school match review",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          responses: { "200": { description: "Ignored" } }
+        }
+      },
+      "/api/school-match/preview": {
+        post: {
+          tags: ["Schools"],
+          summary: "Preview how a school name resolves",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "Match preview" } }
+        }
+      },
+      "/api/school-match/aliases": {
+        get: {
+          tags: ["Schools"],
+          summary: "Learned school aliases",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "Aliases" } }
+        }
+      },
+      "/api/school-match/requeue-unresolved": {
+        post: {
+          tags: ["Schools"],
+          summary: "Re-queue submissions with no matched school",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "Queued" } }
+        }
+      },
       "/api/schools": {
         get: { tags: ["Schools"], summary: "Canonical school list for dropdowns", responses: { "200": { description: "Schools" } } }
       },
