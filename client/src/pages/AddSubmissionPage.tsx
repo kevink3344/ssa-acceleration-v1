@@ -30,7 +30,11 @@ export function AddSubmissionPage() {
   });
   const [touched, setTouched] = useState(false);
 
-  const effectiveYear = form.schoolYear || windows.data?.active?.schoolYear || "";
+  const activeYear = windows.data?.active?.schoolYear ?? "";
+  const yearOptions = Array.from(
+    new Set([activeYear, ...(windows.data?.windows ?? []).map((w) => w.schoolYear)].filter(Boolean))
+  );
+  const effectiveYear = form.schoolYear || activeYear;
 
   const errors: Record<string, string> = {};
   if (!form.schoolId) errors["schoolId"] = "Choose a school";
@@ -135,7 +139,23 @@ export function AddSubmissionPage() {
               <label className="wcpss-label" htmlFor="schoolYear">
                 School year
               </label>
-              <input id="schoolYear" className="wcpss-input" value={effectiveYear} readOnly />
+              <div className="wcpss-select-wrap" style={{ display: "block" }}>
+                <select
+                  id="schoolYear"
+                  className="wcpss-select"
+                  style={{ width: "100%" }}
+                  value={effectiveYear}
+                  onChange={(e) => update("schoolYear", e.target.value)}
+                >
+                  {yearOptions.length === 0 && <option value="">No year yet</option>}
+                  {yearOptions.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                      {y === activeYear ? " (active)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
 
