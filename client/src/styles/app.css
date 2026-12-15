@@ -191,11 +191,7 @@ html:has(.drawer) {
   display: flex;
   flex-direction: column;
 }
-.topbar-orange {
-  height: 6px;
-  flex: 0 0 auto;
-  background: var(--wcpss-accent);
-}
+
 .appbar {
   display: flex;
   align-items: center;

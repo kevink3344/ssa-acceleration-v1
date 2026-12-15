@@ -159,7 +159,6 @@ export function AppShell() {
       </aside>
 
       <div className="main">
-        <div className="topbar-orange" />
         <header className="appbar">
           <button
             className="side-toggle side-toggle--mobile"
