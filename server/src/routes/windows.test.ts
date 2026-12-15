@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { springLabel, windowStatus } from "../services/windows.js";
+import { schoolYearForDate, springLabel, windowStatus } from "../services/windows.js";
 
 function row(overrides: Partial<Parameters<typeof windowStatus>[0]> = {}) {
   return {
@@ -46,5 +46,18 @@ describe("springLabel", () => {
   it("uses the spring of the ending year", () => {
     expect(springLabel("2026-2027")).toBe("Spring 2027");
     expect(springLabel("2027-2028")).toBe("Spring 2028");
+  });
+});
+
+describe("schoolYearForDate", () => {
+  it("maps January–July to the Spring of that calendar year", () => {
+    expect(schoolYearForDate(new Date("2027-01-15T12:00:00Z"))).toBe("2026-2027");
+    expect(schoolYearForDate(new Date("2027-07-31T12:00:00Z"))).toBe("2026-2027");
+  });
+
+  it("maps August–December to the next Spring", () => {
+    expect(schoolYearForDate(new Date("2026-08-01T12:00:00Z"))).toBe("2026-2027");
+    expect(schoolYearForDate(new Date("2026-12-15T12:00:00Z"))).toBe("2026-2027");
+    expect(schoolYearForDate(new Date("2027-12-15T12:00:00Z"))).toBe("2027-2028");
   });
 });

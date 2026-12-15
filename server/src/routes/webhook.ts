@@ -124,7 +124,7 @@ webhookRouter.post(
   async (req, res, next) => {
     try {
       const body = req.body as z.infer<typeof testWebhookSchema>;
-      const formKey = body.form_key ?? "ssa-standard-2027";
+      const formKey = body.form_key ?? "ssa-standard";
 
       const payload = {
         form_key: formKey,

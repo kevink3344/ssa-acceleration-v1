@@ -68,7 +68,7 @@ describe("calendar group and window", () => {
 describe("answersToInput", () => {
   it("maps flat field names and normalizes the request area", () => {
     const input = answersToInput({
-      form_key: "ssa-standard-2027",
+      form_key: "ssa-standard",
       answers: [
         { label: "email", value: "parent@example.com" },
         { label: "school_name", value: "Apex Elementary" },
@@ -86,7 +86,7 @@ describe("answersToInput", () => {
 
   it("keeps the first answer when a branched question appears twice", () => {
     const input = answersToInput({
-      form_key: "ssa-standard-2027",
+      form_key: "ssa-standard",
       answers: [
         { label: "school_name", value: "Apex Elementary" },
         { label: "school_name", value: "Apex Middle" }
@@ -97,7 +97,7 @@ describe("answersToInput", () => {
 
   it("reports labels it does not know", () => {
     const input = answersToInput({
-      form_key: "ssa-standard-2027",
+      form_key: "ssa-standard",
       answers: [{ label: "Favorite color", value: "blue" }]
     });
     expect(input.unmapped).toEqual(["Favorite color"]);
@@ -105,7 +105,7 @@ describe("answersToInput", () => {
 
   it("accepts checkbox arrays by joining them", () => {
     const input = answersToInput({
-      form_key: "ssa-standard-2027",
+      form_key: "ssa-standard",
       answers: [{ label: "request_area", value: ["Math"] }]
     });
     expect(input.requestArea).toBe("Math");

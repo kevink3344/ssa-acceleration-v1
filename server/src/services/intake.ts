@@ -109,7 +109,9 @@ export async function createSubmission(
       ).recordset[0] ?? null
     : null;
 
-  const { year, window } = await resolveSchoolYear(form?.school_year ?? null);
+  // The forms are reused every year, so the year comes from the active
+  // submission window (or the date), never from the form row.
+  const { year, window } = await resolveSchoolYear();
 
   // School: an explicit school id (manual entry) wins; otherwise match the name.
   let schoolId: number | null = options.schoolId ?? null;

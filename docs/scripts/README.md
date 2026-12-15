@@ -3,18 +3,27 @@
 **Script:** [`ssa-google-form-webhook.gs`](./ssa-google-form-webhook.gs)
 **Endpoint:** `POST /api/webhook/google` (built in Phase 2)
 
-The 2027 intake has **two Google Forms**. Both carry the same questions and item ids;
-only the calendar-type options differ (the Track 4 form lists "Track 4" alone). Install
-the same script once per form, each with its own `SSA_FORM_KEY` script property:
+The intake has **two Google Forms**, reused every year (turned off after the Spring
+window, back on in the Fall). Both carry the same questions and item ids; only the
+calendar-type options differ (the Track 4 form lists "Track 4" alone). Install the same
+script once per form, each with its own `SSA_FORM_KEY` script property — the keys are
+stable and do **not** include the year:
 
 | Form | Form URL | `SSA_FORM_KEY` | Calendar options |
 |---|---|---|---|
-| Leadership Academies, Modified, Traditional, Tracks 1–3 | [edit](https://docs.google.com/forms/d/1U7UC3meZ4GaDNrBe5g4U7gjc5OLDTH1RcLs8Pwx883Y/edit) | `ssa-standard-2027` | Leadership Academies, Modified, Track 1, Track 2, Track 3, Traditional |
-| Track 4 Calendar Only | [edit](https://docs.google.com/forms/d/1bqDngQY_hUv31UkrwJ00GedQhvX6yL3C9x2tIX2RvrI/edit) | `ssa-track4-2027` | Track 4 |
+| Leadership Academies, Modified, Traditional, Tracks 1–3 | [edit](https://docs.google.com/forms/d/1U7UC3meZ4GaDNrBe5g4U7gjc5OLDTH1RcLs8Pwx883Y/edit) | `ssa-standard` | Leadership Academies, Modified, Track 1, Track 2, Track 3, Traditional |
+| Track 4 Calendar Only | [edit](https://docs.google.com/forms/d/1bqDngQY_hUv31UkrwJ00GedQhvX6yL3C9x2tIX2RvrI/edit) | `ssa-track4` | Track 4 |
 
 Both `form_key`s are registered in `dbo.forms` (see
-[`007_register_track4_form.sql`](../../server/migrations/007_register_track4_form.sql)).
+[`007_register_track4_form.sql`](../../server/migrations/007_register_track4_form.sql)
+and [`010_form_keys_without_year.sql`](../../server/migrations/010_form_keys_without_year.sql)).
 The form's `calendar_scope` (`standard` / `track4`) ties it to the right window.
+
+**The school year is derived automatically** — the form key never includes it. Intake
+uses the active submission window's year, or the date-derived Spring year
+(`schoolYearForDate`: Jan–Jul → this year's Spring, Aug–Dec → next year's Spring) when
+no year is active. So staff only toggle the forms on/off each year; nothing in the
+Apps Script changes.
 
 ---
 
@@ -94,7 +103,7 @@ Do this once for **each** form (standard and Track 4):
 |---|---|
 | `SSA_API_BASE_URL` | `https://<your-app>.azurewebsites.net` (or `http://localhost:4000` for local testing) |
 | `SSA_WEBHOOK_SECRET` | the same value as `GOOGLE_FORMS_WEBHOOK_SECRET` in the app's settings |
-| `SSA_FORM_KEY` | `ssa-standard-2027` for the standard form, `ssa-track4-2027` for the Track 4 form |
+| `SSA_FORM_KEY` | `ssa-standard` for the standard form, `ssa-track4` for the Track 4 form |
 
 4. Run `logFormQuestions()` once from the editor and confirm the printed item ids
    match the table in §2.
@@ -114,7 +123,7 @@ POST /api/webhook/google
 X-Webhook-Secret: <SSA_WEBHOOK_SECRET>
 
 {
-  "form_key": "ssa-standard-2027",
+  "form_key": "ssa-standard",
   "answers": [
     { "label": "email", "item_id": "", "value": "parent@example.com" },
     { "label": "parent_name", "item_id": "1009165240", "value": "Ngozi Okafor" },

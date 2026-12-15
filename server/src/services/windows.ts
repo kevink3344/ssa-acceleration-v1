@@ -47,16 +47,34 @@ export async function windowForYear(schoolYear: string): Promise<WindowRow | nul
 }
 
 /**
- * The year a new submission belongs to: the form's year when it is known,
- * otherwise the active year, otherwise the most recent year.
+ * The school year a submission belongs to, derived from the date: the
+ * Spring window for a calendar year (e.g. Jan 2027 → 2026-2027). The forms
+ * are reused every year, so the year is never taken from the form_key.
+ */
+export function schoolYearForDate(now: Date = new Date()): string {
+  const year = now.getFullYear();
+  const month = now.getMonth(); // 0 = January
+  // January–July belongs to the Spring of this calendar year; August–December
+  // already belongs to the next Spring (the Fall intake for the coming window).
+  const springYear = month >= 7 ? year + 1 : year;
+  return `${springYear - 1}-${springYear}`;
+}
+
+/**
+ * The year a new submission belongs to: the active year when one is set,
+ * otherwise the year derived from the date, otherwise the most recent year.
+ * `formYear` is only used as a last resort for legacy callers.
  */
 export async function resolveSchoolYear(formYear?: string | null): Promise<{ year: string; window: WindowRow | null }> {
+  const active = await activeWindow();
+  if (active) return { year: active.school_year, window: active };
+  const derived = schoolYearForDate();
+  const derivedWindow = await windowForYear(derived);
+  if (derivedWindow) return { year: derived, window: derivedWindow };
   if (formYear) {
     const window = await windowForYear(formYear);
     if (window) return { year: formYear, window };
   }
-  const active = await activeWindow();
-  if (active) return { year: active.school_year, window: active };
   const latest = await query<WindowRow>(
     `SELECT TOP 1 * FROM dbo.submission_windows ORDER BY school_year DESC`
   );

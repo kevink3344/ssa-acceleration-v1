@@ -1,26 +1,28 @@
 /**
  * Google Forms → SSA Acceleration webhook.
  *
- * The 2027 intake has two Google Forms. Both carry the same questions and item
- * ids; only the calendar-type options differ (Track 4 Calendar Only lists
+ * There are two Google Forms, reused every year (turned off after the Spring
+ * window, back on in the Fall). Both carry the same questions and item ids;
+ * only the calendar-type options differ (Track 4 Calendar Only lists
  * "Track 4" alone). Install this script once per form, with its own
- * SSA_FORM_KEY script property:
+ * SSA_FORM_KEY script property. The keys are stable and do not include the
+ * year — the app derives the school year from the active window (or the date).
  *
  *   "2027 WCPSS SSA Spring Testing Request for Leadership Academies, Modified,
  *    Traditional, and Tracks 1, 2, and 3 Calendars Only"
  *     https://docs.google.com/forms/d/1U7UC3meZ4GaDNrBe5g4U7gjc5OLDTH1RcLs8Pwx883Y/edit
- *     SSA_FORM_KEY = ssa-standard-2027
+ *     SSA_FORM_KEY = ssa-standard
  *
  *   "2027 WCPSS SSA Spring Testing Request: Track 4 Calendar Only"
  *     https://docs.google.com/forms/d/1bqDngQY_hUv31UkrwJ00GedQhvX6yL3C9x2tIX2RvrI/edit
- *     SSA_FORM_KEY = ssa-track4-2027
+ *     SSA_FORM_KEY = ssa-track4
  *
  * ── Setup (per form) ─────────────────────────────────────────────────────────
  * 1. Open the form → ⋮ (More) → Apps Script. Paste this file over Code.gs.
  * 2. Project Settings → Script properties, add:
  *      SSA_API_BASE_URL     https://<your-app>.azurewebsites.net   (or http://localhost:4000)
  *      SSA_WEBHOOK_SECRET   the value of GOOGLE_FORMS_WEBHOOK_SECRET in the app
- *      SSA_FORM_KEY         ssa-standard-2027 or ssa-track4-2027
+ *      SSA_FORM_KEY         ssa-standard or ssa-track4
  * 3. Run logFormQuestions() once from the editor and confirm the printed item
  *    ids match the FIELD_MAP below.
  * 4. Triggers (clock icon) → Add trigger → onFormSubmit → From form →
@@ -36,7 +38,7 @@
  *   POST {SSA_API_BASE_URL}/api/webhook/google
  *   header  X-Webhook-Secret: {SSA_WEBHOOK_SECRET}
  *   body    {
- *             "form_key": "ssa-standard-2027",
+ *             "form_key": "ssa-standard",
  *             "answers": [
  *               { "label": "school_name", "item_id": "908591799", "value": "Apex Elementary" },
  *               ...
@@ -52,7 +54,7 @@
 const CONFIG = {
   apiBaseUrl: PropertiesService.getScriptProperties().getProperty('SSA_API_BASE_URL') || '',
   webhookSecret: PropertiesService.getScriptProperties().getProperty('SSA_WEBHOOK_SECRET') || '',
-  formKey: PropertiesService.getScriptProperties().getProperty('SSA_FORM_KEY') || 'ssa-standard-2027'
+  formKey: PropertiesService.getScriptProperties().getProperty('SSA_FORM_KEY') || 'ssa-standard'
 };
 
 /**
@@ -241,7 +243,7 @@ function logFormQuestions() {
  */
 function testWebhook() {
   // The Track 4 form's calendar question offers "Track 4" alone.
-  const calendarType = CONFIG.formKey === 'ssa-track4-2027' ? 'Track 4' : 'Traditional';
+  const calendarType = CONFIG.formKey === 'ssa-track4' ? 'Track 4' : 'Traditional';
   const payload = {
     form_key: CONFIG.formKey,
     answers: [
