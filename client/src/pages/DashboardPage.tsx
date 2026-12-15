@@ -89,15 +89,15 @@ export function DashboardPage() {
               <b>Phase 2 — Intake</b>
               <span>Google Forms webhook, school matching, duplicate and window flags</span>
             </li>
-            <li>
+            <li className="is-done">
               <b>Phase 3 — Submissions UI</b>
               <span>Grid, detail drawer, review fields, comments</span>
             </li>
-            <li>
+            <li className="is-done">
               <b>Phase 4 — Webhook Log &amp; Replay</b>
               <span>Attempt history and replay of failures</span>
             </li>
-            <li>
+            <li className="is-next">
               <b>Phase 5 — Reports</b>
               <span>Recharts dashboards</span>
             </li>

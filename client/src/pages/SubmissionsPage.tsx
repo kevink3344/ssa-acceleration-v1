@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
 import { useAuth, isApiError } from "../app/AuthContext.js";
-import { useSchools, useWindows } from "../api/hooks.js";
+import { useSchools, useWindows, type School } from "../api/hooks.js";
 import {
   downloadCsv,
   useSubmissionSummary,
   useSubmissionYears,
   useSubmissions,
+  useUpdateSubmission,
   type Submission,
   type SubmissionFilters
 } from "../api/submissions.js";
@@ -48,6 +49,8 @@ export function SubmissionsPage() {
   const [grade, setGrade] = useState<string>("");
   const [status, setStatus] = useState<string>("");
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<"received" | "student" | "school">("received");
+  const [dir, setDir] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -65,10 +68,12 @@ export function SubmissionsPage() {
       q: query || undefined,
       qualified: status === "yes" || status === "pending" ? status : undefined,
       flagged: status === "flagged" ? true : undefined,
+      sort,
+      dir,
       page,
       limit: 25
     }),
-    [effectiveYear, schoolId, area, calendar, grade, query, status, page]
+    [effectiveYear, schoolId, area, calendar, grade, query, status, sort, dir, page]
   );
 
   const list = useSubmissions(filters);
@@ -80,6 +85,35 @@ export function SubmissionsPage() {
       setter(value);
       setPage(1);
     };
+  }
+
+  function toggleSort(column: "received" | "student" | "school") {
+    if (sort === column) {
+      setDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSort(column);
+      setDir(column === "received" ? "desc" : "asc");
+    }
+    setPage(1);
+  }
+
+  function sortHeader(column: "received" | "student" | "school", label: string) {
+    const active = sort === column;
+    return (
+      <th>
+        <button
+          type="button"
+          className={active ? "th-sort is-active" : "th-sort"}
+          onClick={() => toggleSort(column)}
+          title={`Sort by ${label}`}
+        >
+          {label}
+          <span className="th-sort__arrow" aria-hidden="true">
+            {active ? (dir === "asc" ? "▲" : "▼") : "↕"}
+          </span>
+        </button>
+      </th>
+    );
   }
 
   return (
@@ -203,14 +237,14 @@ export function SubmissionsPage() {
           </caption>
           <thead>
             <tr>
-              <th>Student</th>
+              {sortHeader("student", "Student")}
               <th>Student ID</th>
               <th>Grade</th>
               <th>Calendar</th>
               <th>Area</th>
-              {isStaff && <th>School</th>}
+              {isStaff && sortHeader("school", "School")}
               <th>Parent</th>
-              <th>Received</th>
+              {sortHeader("received", "Received")}
               <th>Status</th>
               <th>Qualified</th>
               <th>Permission</th>
@@ -267,8 +301,12 @@ export function SubmissionsPage() {
                 </td>
                 <td data-label="Area">{s.requestArea}</td>
                 {isStaff && (
-                  <td data-label="School">
-                    {s.schoolName ?? <span className="wcpss-pill wcpss-pill--vacant">{s.schoolNameRaw}</span>}
+                  <td data-label="School" onClick={(e) => s.schoolId === null && e.stopPropagation()}>
+                    {s.schoolId === null ? (
+                      <InlineSchoolPicker submission={s} schools={schools.data?.schools ?? []} onDone={setNotice} />
+                    ) : (
+                      s.schoolName
+                    )}
                   </td>
                 )}
                 <td data-label="Parent">{s.parentName}</td>
@@ -322,6 +360,58 @@ function Tile({ value, label, sub, accent }: { value?: number; label: string; su
         <span className="wcpss-tile__label">{label}</span>
         <span className="wcpss-tile__sub">{sub}</span>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Inline school picker for an unresolved row: choosing a school saves it
+ * immediately (optimistic concurrency via rowVersion) and re-points the row.
+ */
+function InlineSchoolPicker({
+  submission,
+  schools,
+  onDone
+}: {
+  submission: Submission;
+  schools: School[];
+  onDone: (message: string) => void;
+}) {
+  const update = useUpdateSubmission();
+  const [error, setError] = useState<string | null>(null);
+
+  async function choose(schoolId: string) {
+    if (!schoolId) return;
+    setError(null);
+    try {
+      await update.mutateAsync({
+        id: submission.id,
+        body: { rowVersion: submission.rowVersion, schoolId: Number(schoolId) }
+      });
+      onDone(`School set for ${submission.publicId}`);
+    } catch (err) {
+      setError(isApiError(err) ? err.message : "Could not set the school.");
+    }
+  }
+
+  return (
+    <div onClick={(e) => e.stopPropagation()}>
+      <select
+        className="wcpss-select inline-school-picker"
+        value=""
+        disabled={update.isPending}
+        onChange={(e) => void choose(e.target.value)}
+        aria-label={`Choose a school for ${submission.studentLastName}, ${submission.studentFirstName}`}
+        title={submission.schoolNameRaw}
+      >
+        <option value="">{submission.schoolNameRaw} — pick school…</option>
+        {schools.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name}
+          </option>
+        ))}
+      </select>
+      {error && <div className="field-error">{error}</div>}
     </div>
   );
 }

@@ -62,6 +62,8 @@ export interface SubmissionFilters {
   qualified?: string;
   flagged?: boolean;
   duplicates?: boolean;
+  sort?: "received" | "student" | "school";
+  dir?: "asc" | "desc";
   page?: number;
   limit?: number;
 }

@@ -1,6 +1,6 @@
 import type { Request } from "express";
 import { Router } from "express";
-import { rateLimit } from "express-rate-limit";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { audit } from "../auth/audit.js";
 import { hashPassword, signAccessToken, verifyPassword } from "../auth/crypto.js";
 import {
@@ -82,11 +82,25 @@ function issueSession(user: {
   });
 }
 
+/**
+ * Rate-limit key: the client IP without a port. Azure App Service forwards
+ * X-Forwarded-For as "ip:port" (e.g. 76.204.59.118:55713), which
+ * express-rate-limit rejects as an invalid IP unless it is normalised.
+ */
+function clientKey(req: Request): string {
+  const raw = req.ip ?? "";
+  const withoutPort = raw.startsWith("[")
+    ? raw.replace(/^\[([^\]]+)\]:\d+$/, "$1")
+    : raw.replace(/:\d+$/, "");
+  return ipKeyGenerator(withoutPort || raw);
+}
+
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: clientKey,
   message: { error: { code: "RATE_LIMITED", message: "Too many sign-in attempts. Try again in 15 minutes." } }
 });
 
@@ -95,6 +109,7 @@ const registerLimiter = rateLimit({
   limit: 20,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: clientKey,
   message: { error: { code: "RATE_LIMITED", message: "Too many registration attempts. Try again later." } }
 });
 

@@ -339,6 +339,38 @@ html:has(.drawer) {
   color: #fff;
 }
 
+/* Sortable column headers in the submissions grid. */
+.th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.th-sort:hover {
+  color: var(--wcpss-primary-text);
+}
+.th-sort.is-active {
+  color: var(--wcpss-primary-text);
+}
+.th-sort__arrow {
+  font-size: 9px;
+  opacity: 0.7;
+}
+
+/* Inline school picker for unresolved rows in the grid. */
+.inline-school-picker {
+  max-width: 220px;
+  font-size: 12px;
+  padding: 4px 6px;
+}
+
 /* Square icon-only button (theme toggle, sign out). */
 .icon-btn {
   display: inline-flex;

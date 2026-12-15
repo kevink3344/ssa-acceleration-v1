@@ -16,6 +16,7 @@ import {
   type ManualSubmission
 } from "../services/submission-schemas.js";
 import { calendarGroup } from "../services/windows.js";
+import { canAccessSchool } from "../services/submission-scope.js";
 
 export const submissionsRouter: Router = Router();
 
@@ -122,8 +123,7 @@ async function loadSubmission(id: number): Promise<SubmissionRow> {
 
 /** School staff may only touch their own school. */
 function assertScope(row: SubmissionRow, req: Request): void {
-  const auth = req.auth!;
-  if (auth.role === "school_staff" && row.school_id !== auth.schoolId) {
+  if (!canAccessSchool(req.auth!, row.school_id)) {
     throw new HttpError(403, "OUT_OF_SCOPE", "You can only access your own school.");
   }
 }
