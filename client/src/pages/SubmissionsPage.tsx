@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
 import { useAuth, isApiError } from "../app/AuthContext.js";
 import { useSchools, useWindows, type School } from "../api/hooks.js";
@@ -41,9 +42,12 @@ export function SubmissionsPage() {
   const years = useSubmissionYears();
   const schools = useSchools();
 
+  const [searchParams] = useSearchParams();
   const activeYear = windows.data?.active?.schoolYear ?? "";
   const [year, setYear] = useState<string>("");
-  const [schoolId, setSchoolId] = useState<string>(user?.schoolId ? String(user.schoolId) : "");
+  const [schoolId, setSchoolId] = useState<string>(
+    searchParams.get("schoolId") ?? (user?.schoolId ? String(user.schoolId) : "")
+  );
   const [area, setArea] = useState<string>("");
   const [calendar, setCalendar] = useState<string>("");
   const [grade, setGrade] = useState<string>("");

@@ -422,6 +422,74 @@ export function useReplayFailedWebhooks() {
   });
 }
 
+export interface ReportSummary {
+  total: number;
+  qualified: number;
+  notQualified: number;
+  awaiting: number;
+  flagged: number;
+  duplicates: number;
+  schools: number;
+}
+
+export interface ReportWeek {
+  weekStart: string;
+  math: number;
+  ela: number;
+}
+
+export interface ReportSchool {
+  schoolId: number;
+  schoolName: string;
+  total: number;
+}
+
+export interface ReportFilters {
+  schoolYear?: string;
+  calendarType?: string;
+}
+
+function reportQuery(filters: ReportFilters): string {
+  const params = new URLSearchParams();
+  if (filters.schoolYear) params.set("schoolYear", filters.schoolYear);
+  if (filters.calendarType) params.set("calendarType", filters.calendarType);
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+export function useReportSummary(filters: ReportFilters = {}) {
+  return useQuery({
+    queryKey: ["reports", "summary", filters],
+    queryFn: ({ signal }) =>
+      apiRequest<ReportSummary>(`/api/reports/summary${reportQuery(filters)}`, { signal, token: getAccessToken() })
+  });
+}
+
+export function useReportByWeek(filters: ReportFilters = {}) {
+  return useQuery({
+    queryKey: ["reports", "by-week", filters],
+    queryFn: ({ signal }) =>
+      apiRequest<{ weeks: ReportWeek[] }>(`/api/reports/by-week${reportQuery(filters)}`, {
+        signal,
+        token: getAccessToken()
+      })
+  });
+}
+
+export function useReportBySchool(filters: ReportFilters = {}, limit = 10) {
+  return useQuery({
+    queryKey: ["reports", "by-school", filters, limit],
+    queryFn: ({ signal }) => {
+      const base = reportQuery(filters);
+      const sep = base ? "&" : "?";
+      return apiRequest<{ schools: ReportSchool[] }>(`/api/reports/by-school${base}${sep}limit=${limit}`, {
+        signal,
+        token: getAccessToken()
+      });
+    }
+  });
+}
+
 export interface TestGoogleWebhookResult {
   event_id: number | null;
   name: string;

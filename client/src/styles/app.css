@@ -339,6 +339,46 @@ html:has(.drawer) {
   color: #fff;
 }
 
+/* ---- Reports charts ----------------------------------------------------- */
+.chart-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 14px;
+}
+@media (max-width: 1100px) {
+  .chart-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.chart-body {
+  padding: 8px 18px 18px;
+}
+.donut-legend {
+  display: grid;
+  gap: 8px;
+  font-size: 12.5px;
+  padding: 6px 18px 18px;
+}
+.donut-legend div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.donut-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.donut-legend b {
+  margin-left: auto;
+  font-family: var(--wcpss-font-mono);
+  font-weight: 500;
+}
+.wcpss-bars a.wcpss-bar-row {
+  color: inherit;
+}
+
 /* Sortable column headers in the submissions grid. */
 .th-sort {
   display: inline-flex;

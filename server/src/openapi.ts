@@ -122,6 +122,30 @@ export function buildOpenApiDocument() {
       "/api/auth/reset-password": {
         post: { tags: ["Auth"], summary: "Set a new password with a reset token", responses: { "200": { description: "Password updated" }, "400": { description: "Invalid token" } } }
       },
+      "/api/reports/summary": {
+        get: {
+          tags: ["Reports"],
+          summary: "KPI tiles and outcome counts (school-scoped)",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "Summary" } }
+        }
+      },
+      "/api/reports/by-week": {
+        get: {
+          tags: ["Reports"],
+          summary: "Requests per week, split Math vs ELA",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "Weekly counts" } }
+        }
+      },
+      "/api/reports/by-school": {
+        get: {
+          tags: ["Reports"],
+          summary: "Top schools by request count",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "School counts" } }
+        }
+      },
       "/api/stats": {
         get: {
           tags: ["System"],

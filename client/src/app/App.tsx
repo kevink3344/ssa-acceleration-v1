@@ -10,6 +10,7 @@ import { SettingsPage } from "../pages/SettingsPage.js";
 import { SubmissionsPage } from "../pages/SubmissionsPage.js";
 import { AddSubmissionPage } from "../pages/AddSubmissionPage.js";
 import { WebhookLogPage } from "../pages/WebhookLogPage.js";
+import { ReportsPage } from "../pages/ReportsPage.js";
 import { SchoolMatchingPage } from "../pages/SchoolMatchingPage.js";
 
 export function App() {
@@ -30,6 +31,7 @@ export function App() {
             <Route path="dashboard" element={<DashboardPage />} />
             <Route path="submissions" element={<SubmissionsPage />} />
             <Route path="submissions/new" element={<AddSubmissionPage />} />
+            <Route path="reports" element={<ReportsPage />} />
             <Route element={<RequireAdmin />}>
               <Route path="approvals" element={<ApprovalsPage />} />
               <Route path="settings" element={<SettingsPage />} />

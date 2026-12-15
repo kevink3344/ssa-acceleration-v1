@@ -32,7 +32,7 @@ interface NavItem {
 const NAV: NavItem[] = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, enabled: true },
   { to: "/submissions", label: "Submissions", icon: Table2, enabled: true },
-  { to: "/reports", label: "Reports", icon: PieChart, enabled: false },
+  { to: "/reports", label: "Reports", icon: PieChart, enabled: true },
   { to: "/webhook-log", label: "Webhook Log", icon: Webhook, enabled: true, adminOnly: true },
   { to: "/approvals", label: "Approvals", icon: CheckCircle2, enabled: true, adminOnly: true },
   { to: "/school-matching", label: "School Matching", icon: ArrowLeftRight, enabled: true, adminOnly: true },

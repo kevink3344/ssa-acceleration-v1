@@ -97,11 +97,11 @@ export function DashboardPage() {
               <b>Phase 4 — Webhook Log &amp; Replay</b>
               <span>Attempt history and replay of failures</span>
             </li>
-            <li className="is-next">
+            <li className="is-done">
               <b>Phase 5 — Reports</b>
               <span>Recharts dashboards</span>
             </li>
-            <li>
+            <li className="is-next">
               <b>Phase 6 — Export &amp; Audit</b>
               <span>CSV, PDF, audit trail</span>
             </li>
