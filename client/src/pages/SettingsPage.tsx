@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { isApiError } from "../app/AuthContext.js";
 import {
   useActivateWindow,
@@ -145,6 +145,14 @@ function WindowEditor({ window: w, onClose }: { window: WindowInfo; onClose: () 
 
 function AddYearForm({ onDone }: { onDone: () => void }) {
   const create = useCreateWindow();
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onDone();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onDone]);
   const [form, setForm] = useState({
     schoolYear: "",
     standardOpens: "",
@@ -155,11 +163,19 @@ function AddYearForm({ onDone }: { onDone: () => void }) {
   });
 
   return (
-    <div className="wcpss-card" style={{ marginTop: 14 }}>
-      <div className="wcpss-card__head">
-        <div className="wcpss-card__title">Add a school year</div>
-      </div>
-      <div className="wcpss-card__body form-grid">
+    <>
+      <div className="scrim is-open" onClick={onDone} aria-hidden="true" />
+      <aside className="drawer" aria-label="Add a school year" role="dialog">
+        <div className="drawer__head">
+          <div className="wcpss-row">
+            <h2>Add a school year</h2>
+            <button className="drawer__close" onClick={onDone} aria-label="Close" title="Close">
+              ×
+            </button>
+          </div>
+        </div>
+        <div className="drawer__body drawer__body--top">
+      <div className="form-grid" style={{ alignContent: "start" }}>
         <div className="wcpss-field">
           <span className="wcpss-label">School year</span>
           <input
@@ -221,9 +237,8 @@ function AddYearForm({ onDone }: { onDone: () => void }) {
           </div>
         )}
       </div>
-      <div className="wcpss-card__foot">
-        <span />
-        <div className="wcpss-row">
+        </div>
+        <div className="drawer__foot">
           <button className="wcpss-btn wcpss-btn--ghost" onClick={onDone}>
             Cancel
           </button>
@@ -252,8 +267,8 @@ function AddYearForm({ onDone }: { onDone: () => void }) {
             {create.isPending ? "Adding…" : "Add year"}
           </button>
         </div>
-      </div>
-    </div>
+      </aside>
+    </>
   );
 }
 

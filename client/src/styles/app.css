@@ -922,6 +922,18 @@ html:has(.drawer) {
   gap: 16px;
   flex: 1;
 }
+.drawer__body--top {
+  align-content: start;
+}
+.drawer__body .form-grid > * {
+  min-width: 0;
+}
+.drawer__body .wcpss-input,
+.drawer__body .wcpss-select {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
 .drawer__foot {
   padding: 12px 20px;
   border-top: 1px solid var(--wcpss-line-soft);
