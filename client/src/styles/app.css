@@ -346,7 +346,7 @@ html:has(.drawer) {
   gap: 4px;
   padding: 4px;
   border: 1px solid var(--wcpss-line);
-  border-radius: calc(var(--wcpss-radius) + 3px);
+  border-radius: var(--wcpss-radius);
   background: var(--wcpss-bg);
 }
 .pill-tab {
@@ -355,7 +355,7 @@ html:has(.drawer) {
   gap: 8px;
   padding: 7px 14px;
   border: 0;
-  border-radius: calc(var(--wcpss-radius) + 2px);
+  border-radius: var(--wcpss-radius);
   background: transparent;
   color: var(--wcpss-ink);
   font: inherit;
