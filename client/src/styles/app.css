@@ -339,6 +339,62 @@ html:has(.drawer) {
   color: #fff;
 }
 
+/* ---- Pill tabs (Approvals) ---------------------------------------------- */
+.pill-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--wcpss-line);
+  border-radius: calc(var(--wcpss-radius) + 4px);
+  background: var(--wcpss-bg);
+}
+.pill-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: calc(var(--wcpss-radius) + 3px);
+  background: transparent;
+  color: var(--wcpss-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pill-tab:hover {
+  background: var(--wcpss-tint);
+  color: var(--wcpss-primary-text);
+}
+.pill-tab.is-active {
+  background: var(--wcpss-primary);
+  color: #fff;
+}
+.pill-tab.is-active:hover {
+  background: var(--wcpss-primary-strong);
+  color: #fff;
+}
+.pill-tab__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--wcpss-line-soft);
+  color: var(--wcpss-ink);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+.pill-tab.is-active .pill-tab__count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
 /* ---- Drawer tabs (Submission detail) ------------------------------------ */
 .drawer-tabs {
   display: flex;

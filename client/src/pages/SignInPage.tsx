@@ -3,13 +3,40 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth, isApiError } from "../app/AuthContext.js";
 import { AuthLayout, FieldError, FormAlert } from "../components/AuthLayout.js";
 
+const REMEMBER_KEY = "ssa.rememberMe";
+
+function readRemembered(): { email: string; rememberMe: boolean } {
+  try {
+    const rememberMe = localStorage.getItem(REMEMBER_KEY) === "1";
+    const email = rememberMe ? (localStorage.getItem("ssa.rememberedEmail") ?? "") : "";
+    return { email, rememberMe };
+  } catch {
+    return { email: "", rememberMe: false };
+  }
+}
+
+function saveRemembered(rememberMe: boolean, email: string): void {
+  try {
+    if (rememberMe) {
+      localStorage.setItem(REMEMBER_KEY, "1");
+      localStorage.setItem("ssa.rememberedEmail", email);
+    } else {
+      localStorage.removeItem(REMEMBER_KEY);
+      localStorage.removeItem("ssa.rememberedEmail");
+    }
+  } catch {
+    // ignore storage failures (private mode)
+  }
+}
+
 export function SignInPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [email, setEmail] = useState("");
+  const remembered = readRemembered();
+  const [email, setEmail] = useState(remembered.email);
   const [password, setPassword] = useState("");
-  const [rememberMe, setRememberMe] = useState(false);
+  const [rememberMe, setRememberMe] = useState(remembered.rememberMe);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -19,6 +46,7 @@ export function SignInPage() {
     setSubmitting(true);
     try {
       await login(email, password, rememberMe);
+      saveRemembered(rememberMe, email.trim());
       const from = (location.state as { from?: string } | null)?.from ?? "/dashboard";
       navigate(from, { replace: true });
     } catch (err) {

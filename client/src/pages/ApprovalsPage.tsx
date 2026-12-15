@@ -14,6 +14,14 @@ const TABS: Array<{ key: Tab; label: string }> = [
 export function ApprovalsPage() {
   const [tab, setTab] = useState<Tab>("pending_approval");
   const users = useUsers({ status: tab });
+  const pendingCount = useUsers({ status: "pending_approval", limit: 1 });
+  const approvedCount = useUsers({ status: "active", limit: 1 });
+  const rejectedCount = useUsers({ status: "rejected", limit: 1 });
+  const counts: Record<Tab, number | undefined> = {
+    pending_approval: pendingCount.data?.total,
+    active: approvedCount.data?.total,
+    rejected: rejectedCount.data?.total
+  };
   const approve = useApproveUser();
   const reject = useRejectUser();
   const [actionError, setActionError] = useState<string | null>(null);
@@ -52,17 +60,17 @@ export function ApprovalsPage() {
       )}
 
       <div className="toolbar">
-        <div className="wcpss-segmented" role="tablist">
+        <div className="pill-tabs" role="tablist" aria-label="Account status">
           {TABS.map((t) => (
             <button
               key={t.key}
               role="tab"
               aria-selected={tab === t.key}
-              className={tab === t.key ? "is-active" : undefined}
+              className={tab === t.key ? "pill-tab is-active" : "pill-tab"}
               onClick={() => setTab(t.key)}
             >
-              {t.label}
-              {t.key === "pending_approval" && users.data ? ` (${users.data.total})` : ""}
+              <span>{t.label}</span>
+              <span className="pill-tab__count">{counts[t.key] ?? "—"}</span>
             </button>
           ))}
         </div>
