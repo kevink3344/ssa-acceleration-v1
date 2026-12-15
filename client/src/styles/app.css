@@ -354,14 +354,21 @@ html:has(.drawer) {
   cursor: pointer;
 }
 .th-sort:hover {
-  color: var(--wcpss-primary-text);
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .th-sort.is-active {
-  color: var(--wcpss-primary-text);
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .th-sort__arrow {
   font-size: 9px;
   opacity: 0.7;
+}
+.th-sort.is-active .th-sort__arrow {
+  opacity: 1;
 }
 
 /* Inline school picker for unresolved rows in the grid. */

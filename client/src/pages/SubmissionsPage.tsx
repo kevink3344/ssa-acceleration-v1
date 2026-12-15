@@ -99,13 +99,15 @@ export function SubmissionsPage() {
 
   function sortHeader(column: "received" | "student" | "school", label: string) {
     const active = sort === column;
+    const nextDir = active ? (dir === "asc" ? "descending" : "ascending") : column === "received" ? "descending" : "ascending";
     return (
       <th>
         <button
           type="button"
           className={active ? "th-sort is-active" : "th-sort"}
           onClick={() => toggleSort(column)}
-          title={`Sort by ${label}`}
+          title={`Sort by ${label} (${nextDir})`}
+          aria-label={`Sort by ${label}${active ? `, currently ${dir === "asc" ? "ascending" : "descending"}` : ""}`}
         >
           {label}
           <span className="th-sort__arrow" aria-hidden="true">
@@ -234,6 +236,7 @@ export function SubmissionsPage() {
                 } of ${list.data.total}`
               : "Loading…"}
             {effectiveYear ? ` · ${effectiveYear}` : ""}
+            {sort === "received" && dir === "desc" ? " · Newest first" : ""}
           </caption>
           <thead>
             <tr>
