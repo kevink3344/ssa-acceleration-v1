@@ -335,9 +335,12 @@ export function useTestAllWebhooks() {
   });
 }
 
+export type WebhookEventOrigin = "form" | "api" | "test" | "replay" | "unknown";
+
 export interface WebhookEvent {
   id: number;
   source: string;
+  origin: WebhookEventOrigin;
   receivedAt: string;
   remoteIp: string | null;
   userAgent: string | null;

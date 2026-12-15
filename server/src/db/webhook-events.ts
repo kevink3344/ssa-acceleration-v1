@@ -4,10 +4,12 @@ import { logger } from "../config/logger.js";
 
 export type WebhookEventStatus = "succeeded" | "failed";
 export type WebhookAuthResult = "ok" | "invalid" | "missing";
+export type WebhookEventOrigin = "form" | "api" | "test" | "replay" | "unknown";
 
 export interface WebhookEventRow {
   id: number;
   source: string;
+  origin: WebhookEventOrigin;
   received_at: Date;
   remote_ip: string | null;
   user_agent: string | null;
@@ -28,6 +30,7 @@ export interface WebhookEventRow {
 
 export interface WebhookEventInsert {
   source?: string;
+  origin?: WebhookEventOrigin;
   remoteIp?: string | null;
   userAgent?: string | null;
   authResult: WebhookAuthResult;
@@ -69,18 +72,19 @@ export async function recordWebhookEvent(input: WebhookEventInsert): Promise<num
       SET NOCOUNT ON;
       DECLARE @out TABLE (id INT);
       INSERT INTO dbo.webhook_events (
-        source, remote_ip, user_agent, auth_result, status, http_status, error_code, error,
+        source, origin, remote_ip, user_agent, auth_result, status, http_status, error_code, error,
         form_id, submission_id, public_id, payload_raw, payload_bytes, payload_hash, replay_of, replayed_by
       )
       OUTPUT INSERTED.id INTO @out (id)
       VALUES (
-        @source, @remoteIp, @userAgent, @authResult, @status, @httpStatus, @errorCode, @error,
+        @source, @origin, @remoteIp, @userAgent, @authResult, @status, @httpStatus, @errorCode, @error,
         @formId, @submissionId, @publicId, @payloadRaw, @payloadBytes, @payloadHash, @replayOf, @replayedBy
       );
       SELECT id FROM @out;
       `,
       {
         source: input.source ?? "google",
+        origin: input.origin ?? "unknown",
         remoteIp: input.remoteIp ?? null,
         userAgent: input.userAgent ?? null,
         authResult: input.authResult,
@@ -132,7 +136,7 @@ export async function listWebhookEvents(
 
   const rows = await query<Omit<WebhookEventRow, "payload_raw">>(
     `
-    SELECT id, source, received_at, remote_ip, user_agent, auth_result, status, http_status,
+    SELECT id, source, origin, received_at, remote_ip, user_agent, auth_result, status, http_status,
            error_code, error, form_id, submission_id, public_id, payload_bytes, payload_hash,
            replay_of, replayed_by
     FROM dbo.webhook_events

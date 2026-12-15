@@ -21,6 +21,7 @@ function toApi(row: Omit<WebhookEventRow, "payload_raw"> & { payload_raw?: strin
   return {
     id: row.id,
     source: row.source,
+    origin: row.origin,
     receivedAt: row.received_at.toISOString(),
     remoteIp: normalizeIp(row.remote_ip),
     userAgent: row.user_agent,
@@ -162,6 +163,7 @@ async function replayOne(id: number, userId: number, ip: string | null) {
 
   const newId = await recordWebhookEvent({
     source: "google",
+    origin: "replay",
     remoteIp: ip,
     userAgent: row.user_agent,
     authResult: "ok",

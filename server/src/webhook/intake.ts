@@ -1,8 +1,29 @@
 import { audit } from "../auth/audit.js";
 import { logger } from "../config/logger.js";
 import { query } from "../db/pool.js";
+import type { WebhookEventOrigin } from "../db/webhook-events.js";
 import { createSubmission } from "../services/intake.js";
 import { answersToInput, webhookPayloadSchema } from "../services/submission-schemas.js";
+
+/**
+ * Classifies where a live webhook attempt came from. Both a Google Form
+ * submission (through the Apps Script) and a direct API call hit the same
+ * endpoint, so the distinction is inferred from what the caller sends:
+ * the Apps Script identifies itself in the User-Agent and includes Google's
+ * per-question item_id on each answer. A hand-built payload (curl, Postman,
+ * the Apps Script's testWebhook()) has neither.
+ */
+export function classifyWebhookOrigin(userAgent: string | null, body: unknown): WebhookEventOrigin {
+  if (userAgent && /google-apps-script/i.test(userAgent)) return "form";
+  const answers =
+    body && typeof body === "object" && Array.isArray((body as { answers?: unknown }).answers)
+      ? ((body as { answers?: unknown[] }).answers ?? [])
+      : [];
+  const hasItemId = answers.some(
+    (a) => a && typeof a === "object" && typeof (a as { item_id?: unknown }).item_id === "string" && (a as { item_id: string }).item_id.trim() !== ""
+  );
+  return hasItemId ? "form" : "api";
+}
 
 export interface IntakeOutcome {
   status: "succeeded" | "failed";

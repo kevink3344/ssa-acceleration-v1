@@ -18,6 +18,18 @@ function statusPill(event: WebhookEvent) {
   );
 }
 
+const ORIGIN_LABELS: Record<string, string> = {
+  form: "Form",
+  api: "API",
+  test: "Test",
+  replay: "Replay",
+  unknown: "Unknown"
+};
+
+function originLabel(origin: string | null | undefined): string {
+  return ORIGIN_LABELS[origin ?? "unknown"] ?? origin ?? "Unknown";
+}
+
 function formatDate(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
@@ -45,6 +57,8 @@ function EventDrawer({ id, onClose }: { id: number; onClose: () => void }) {
               <dl className="kv">
                 <dt>Received</dt>
                 <dd>{formatDate(event.receivedAt)}</dd>
+                <dt>Origin</dt>
+                <dd>{originLabel(event.origin)}</dd>
                 <dt>Status</dt>
                 <dd>
                   {statusPill(event)} · HTTP {event.httpStatus}
@@ -171,6 +185,7 @@ export function WebhookLogPage() {
                 <tr>
                   <th>Received</th>
                   <th>Status</th>
+                  <th>Origin</th>
                   <th>HTTP</th>
                   <th>Form</th>
                   <th>Public ID</th>
@@ -181,14 +196,14 @@ export function WebhookLogPage() {
               <tbody>
                 {events.isLoading && (
                   <tr>
-                    <td colSpan={7} className="wcpss-table-empty">
+                    <td colSpan={8} className="wcpss-table-empty">
                       Loading webhook events…
                     </td>
                   </tr>
                 )}
                 {!events.isLoading && list.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="wcpss-table-empty">
+                    <td colSpan={8} className="wcpss-table-empty">
                       No webhook attempts yet.
                     </td>
                   </tr>
@@ -197,6 +212,7 @@ export function WebhookLogPage() {
                   <tr key={event.id} onClick={() => setSelected(event.id)}>
                     <td>{formatDate(event.receivedAt)}</td>
                     <td>{statusPill(event)}</td>
+                    <td>{originLabel(event.origin)}</td>
                     <td className="wcpss-mono">{event.httpStatus}</td>
                     <td>{event.formId ?? "—"}</td>
                     <td className="wcpss-mono">{event.publicId ?? "—"}</td>

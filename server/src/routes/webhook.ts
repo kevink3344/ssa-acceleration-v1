@@ -7,7 +7,7 @@ import { HttpError } from "../middleware/errors.js";
 import { validateBody } from "../middleware/validate.js";
 import { query } from "../db/pool.js";
 import { hashPayload, recordWebhookEvent } from "../db/webhook-events.js";
-import { handleGoogleWebhookPayload, type IntakeOutcome } from "../webhook/intake.js";
+import { classifyWebhookOrigin, handleGoogleWebhookPayload, type IntakeOutcome } from "../webhook/intake.js";
 import { resolveSchoolYear } from "../services/windows.js";
 
 export const webhookRouter: Router = Router();
@@ -83,6 +83,7 @@ webhookRouter.post("/google", async (req, res) => {
   // Never store the payload for a failed secret check (attacker-supplied).
   await recordWebhookEvent({
     source: "google",
+    origin: classifyWebhookOrigin(userAgent, req.body),
     remoteIp: ip,
     userAgent,
     authResult: secretOk ? "ok" : secretHeader ? "invalid" : "missing",
@@ -152,6 +153,7 @@ webhookRouter.post(
       const raw = JSON.stringify(payload);
       const eventId = await recordWebhookEvent({
         source: "google",
+        origin: "test",
         remoteIp: clientIp(req),
         userAgent: req.header("user-agent") ?? null,
         authResult: "ok",
