@@ -142,10 +142,35 @@ export function SubmissionsPage() {
       )}
 
       <section className="wcpss-tiles" style={{ marginBottom: 16 }}>
-        <Tile value={summary.data?.total} label="Submissions" sub={effectiveYear || "All years"} />
-        <Tile value={summary.data?.qualified} label="Qualified" sub="Marked Yes" />
-        <Tile value={summary.data?.awaiting} label="Awaiting review" sub="Qualified not set" />
-        <Tile value={summary.data?.flagged} label="Flagged" sub="Outside window or school unmatched" accent />
+        <Tile
+          value={summary.data?.total}
+          label="Submissions"
+          sub={effectiveYear || "All years"}
+          active={status === ""}
+          onClick={() => resetToFirstPage(setStatus)("")}
+        />
+        <Tile
+          value={summary.data?.qualified}
+          label="Qualified"
+          sub="Marked Yes"
+          active={status === "yes"}
+          onClick={() => resetToFirstPage(setStatus)("yes")}
+        />
+        <Tile
+          value={summary.data?.awaiting}
+          label="Awaiting review"
+          sub="Qualified not set"
+          active={status === "pending"}
+          onClick={() => resetToFirstPage(setStatus)("pending")}
+        />
+        <Tile
+          value={summary.data?.flagged}
+          label="Flagged"
+          sub="Outside window or school unmatched"
+          accent
+          active={status === "flagged"}
+          onClick={() => resetToFirstPage(setStatus)("flagged")}
+        />
       </section>
 
       <div className="toolbar">
@@ -380,14 +405,35 @@ export function SubmissionsPage() {
   );
 }
 
-function Tile({ value, label, sub, accent }: { value?: number; label: string; sub: string; accent?: boolean }) {
+function Tile({
+  value,
+  label,
+  sub,
+  accent,
+  active,
+  onClick
+}: {
+  value?: number;
+  label: string;
+  sub: string;
+  accent?: boolean;
+  active?: boolean;
+  onClick?: () => void;
+}) {
+  const cls = ["wcpss-tile", accent ? "wcpss-tile--accent" : "", active ? "is-active" : ""].filter(Boolean).join(" ");
   return (
-    <div className={accent ? "wcpss-tile wcpss-tile--accent" : "wcpss-tile"}>
-      <div className="wcpss-tile__main">
+    <div className={cls}>
+      <button
+        type="button"
+        className="wcpss-tile__main"
+        onClick={onClick}
+        aria-pressed={active}
+        title={onClick ? `Filter: ${label}` : undefined}
+      >
         <span className="wcpss-tile__value">{value === undefined ? "—" : value.toLocaleString()}</span>
         <span className="wcpss-tile__label">{label}</span>
         <span className="wcpss-tile__sub">{sub}</span>
-      </div>
+      </button>
     </div>
   );
 }

@@ -336,6 +336,22 @@ html:has(.drawer) {
   color: #fff;
 }
 
+/* Clickable KPI tiles on Submissions: the active filter gets a ring. */
+.wcpss-tile.is-active {
+  border-color: var(--wcpss-primary);
+  box-shadow: 0 0 0 2px rgba(22, 87, 136, 0.18);
+}
+.wcpss-tile--accent.is-active {
+  border-color: var(--wcpss-accent);
+  box-shadow: 0 0 0 2px rgba(223, 109, 28, 0.22);
+}
+.wcpss-tile.is-active .wcpss-tile__label {
+  color: var(--wcpss-primary-text);
+}
+.wcpss-tile--accent.is-active .wcpss-tile__label {
+  color: var(--wcpss-accent-text);
+}
+
 /* ---- Appearance: login-screen panel presets ----------------------------- */
 /* `data-panel` is set on <html> before first paint (main.tsx), so the sign-in
    screen never flashes the wrong panel. The default `wcpss-blue` is the navy
