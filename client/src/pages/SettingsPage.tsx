@@ -12,6 +12,7 @@ import { StudentIdWebhookSection } from "../components/StudentIdWebhookSection.j
 import { GoogleFormWebhookSection } from "../components/GoogleFormWebhookSection.js";
 import { UsersSection } from "../components/UsersSection.js";
 import { CollapsibleCard } from "../components/CollapsibleCard.js";
+import { AppearanceSection } from "../components/AppearanceSection.js";
 
 /** ISO timestamp -> value for <input type="datetime-local"> in local time. */
 function toLocalInput(iso: string): string {
@@ -375,6 +376,7 @@ export function SettingsPage() {
 
         <StudentIdWebhookSection />
         <GoogleFormWebhookSection />
+        <AppearanceSection />
       </div>
     </>
   );

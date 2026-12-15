@@ -146,6 +146,19 @@ export function buildOpenApiDocument() {
           responses: { "200": { description: "School counts" } }
         }
       },
+      "/api/appearance/login-panel": {
+        get: {
+          tags: ["Admin"],
+          summary: "Login-screen panel presets and the chosen one (public)",
+          responses: { "200": { description: "Presets and current panelId" } }
+        },
+        put: {
+          tags: ["Admin"],
+          summary: "Choose the login-screen panel (admin)",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "Saved" }, "422": { description: "Unknown panel id" } }
+        }
+      },
       "/api/stats": {
         get: {
           tags: ["System"],

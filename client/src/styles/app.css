@@ -336,6 +336,241 @@ html:has(.drawer) {
   color: #fff;
 }
 
+/* ---- Appearance: login-screen panel presets ----------------------------- */
+/* `data-panel` is set on <html> before first paint (main.tsx), so the sign-in
+   screen never flashes the wrong panel. The default `wcpss-blue` is the navy
+   panel the app shipped with; the others override the aside background. Every
+   photo preset carries a dark scrim so the white panel text stays readable. */
+[data-panel="wcpss-blue"] .auth__aside,
+.auth__aside[data-panel="wcpss-blue"] {
+  background: var(--wcpss-primary);
+}
+[data-panel="classroom"] .auth__aside,
+.auth__aside[data-panel="classroom"] {
+  background: linear-gradient(145deg, #d9b98a 0%, #c69f6b 60%, #a8814f 100%);
+}
+[data-panel="garden"] .auth__aside,
+.auth__aside[data-panel="garden"] {
+  background: linear-gradient(145deg, #cfe3d0 0%, #b3d3b8 60%, #8fbb9a 100%);
+}
+[data-panel="night"] .auth__aside,
+.auth__aside[data-panel="night"] {
+  background: linear-gradient(145deg, #2b3440 0%, #1f2731 60%, #141a22 100%);
+}
+[data-panel="paper"] .auth__aside,
+.auth__aside[data-panel="paper"] {
+  background: #f4f1ea;
+}
+[data-panel="mountain-lake"] .auth__aside,
+.auth__aside[data-panel="mountain-lake"] {
+  background: linear-gradient(180deg, rgba(12, 22, 30, 0.55) 0%, rgba(12, 22, 30, 0.72) 100%), url("/appearance/mountain-lake.jpg") center / cover no-repeat;
+}
+[data-panel="waterfall"] .auth__aside,
+.auth__aside[data-panel="waterfall"] {
+  background: linear-gradient(180deg, rgba(12, 22, 30, 0.55) 0%, rgba(12, 22, 30, 0.72) 100%), url("/appearance/waterfall.jpg") center / cover no-repeat;
+}
+[data-panel="forest-path"] .auth__aside,
+.auth__aside[data-panel="forest-path"] {
+  background: linear-gradient(180deg, rgba(12, 22, 30, 0.55) 0%, rgba(12, 22, 30, 0.72) 100%), url("/appearance/forest-path.jpg") center / cover no-repeat;
+}
+[data-panel="city-view"] .auth__aside,
+.auth__aside[data-panel="city-view"] {
+  background: linear-gradient(180deg, rgba(12, 22, 30, 0.55) 0%, rgba(12, 22, 30, 0.72) 100%), url("/appearance/city-view.jpg") center / cover no-repeat;
+}
+[data-panel="business-district"] .auth__aside,
+.auth__aside[data-panel="business-district"] {
+  background: linear-gradient(180deg, rgba(12, 22, 30, 0.55) 0%, rgba(12, 22, 30, 0.72) 100%), url("/appearance/business-district.jpg") center / cover no-repeat;
+}
+[data-panel="river-valley"] .auth__aside,
+.auth__aside[data-panel="river-valley"] {
+  background: linear-gradient(180deg, rgba(12, 22, 30, 0.55) 0%, rgba(12, 22, 30, 0.72) 100%), url("/appearance/river-valley.jpg") center / cover no-repeat;
+}
+[data-panel="desert-road"] .auth__aside,
+.auth__aside[data-panel="desert-road"] {
+  background: linear-gradient(180deg, rgba(12, 22, 30, 0.55) 0%, rgba(12, 22, 30, 0.72) 100%), url("/appearance/desert-road.jpg") center / cover no-repeat;
+}
+
+/* Appearance picker (Settings) */
+.appearance-preview {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  width: 100%;
+  max-width: 380px;
+  height: 220px;
+  padding: 18px 20px;
+  border: 1px solid var(--wcpss-line);
+  border-radius: var(--wcpss-radius);
+  overflow: hidden;
+  color: #fff;
+}
+.appearance-preview .auth__aside {
+  position: absolute;
+  inset: 0;
+  padding: 18px 20px;
+  justify-content: flex-end;
+  align-items: flex-start;
+  text-align: left;
+  gap: 2px;
+}
+.appearance-preview .auth__aside::after {
+  display: none;
+}
+.appearance-preview-mark {
+  position: absolute;
+  top: 18px;
+  left: 20px;
+  width: 74px;
+  height: 22px;
+  border-radius: 0;
+  background: #fff;
+  opacity: 0.92;
+}
+.appearance-preview-eyebrow {
+  position: relative;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+.appearance-preview-title {
+  position: relative;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.05;
+}
+.appearance-preview-copy {
+  position: relative;
+  font-size: 12px;
+  opacity: 0.85;
+}
+.appearance-preview-label {
+  margin: 0 0 8px;
+  color: var(--wcpss-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.appearance-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px;
+}
+.appearance-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 1px solid var(--wcpss-line);
+  border-radius: var(--wcpss-radius);
+  background: var(--wcpss-bg);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  font: inherit;
+  color: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.appearance-card:hover:not(:disabled) {
+  border-color: var(--wcpss-primary);
+}
+.appearance-card:focus-visible {
+  outline: 2px solid var(--wcpss-primary);
+  outline-offset: 2px;
+}
+.appearance-card:disabled {
+  cursor: progress;
+  opacity: 0.75;
+}
+.appearance-card--current {
+  border-color: var(--wcpss-primary);
+  box-shadow: 0 0 0 2px rgba(22, 87, 136, 0.18);
+}
+.appearance-thumb {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 1px;
+  height: 104px;
+  padding: 10px 12px;
+  overflow: hidden;
+  pointer-events: none;
+  color: #fff;
+}
+.appearance-thumb .auth__aside {
+  position: absolute;
+  inset: 0;
+  padding: 10px 12px;
+  justify-content: flex-end;
+  align-items: flex-start;
+  text-align: left;
+  gap: 1px;
+}
+.appearance-thumb .auth__aside::after {
+  display: none;
+}
+.appearance-thumb-mark {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  width: 26px;
+  height: 16px;
+  border-radius: 0;
+  background: #fff;
+  opacity: 0.92;
+  z-index: 1;
+}
+.appearance-thumb-eyebrow,
+.appearance-thumb-title {
+  position: relative;
+  z-index: 1;
+}
+.appearance-thumb-eyebrow {
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.appearance-thumb-title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.appearance-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px 12px;
+}
+.appearance-card-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--wcpss-ink-strong);
+}
+.appearance-card-desc {
+  color: var(--wcpss-muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.appearance-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--wcpss-filled-bg);
+  color: var(--wcpss-filled-fg);
+  font-size: 10.5px;
+  font-weight: 700;
+  align-self: flex-start;
+}
+
 /* ---- Pill tabs (Approvals) ---------------------------------------------- */
 .pill-tabs {
   display: inline-flex;
