@@ -364,73 +364,75 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
 
               <fieldset className="fieldset">
                 <legend>School staff review</legend>
-                <div className="wcpss-field">
-                  <label className="wcpss-label" htmlFor="score">
-                    Score (%)
-                  </label>
-                  <input
-                    id="score"
-                    className="wcpss-input"
-                    type="number"
-                    min={0}
-                    max={100}
-                    step="0.01"
-                    inputMode="decimal"
-                    value={form.score}
-                    onChange={(e) => setForm({ ...form, score: e.target.value })}
-                    placeholder="e.g. 85"
-                  />
-                </div>
-                <div className="wcpss-field">
-                  <label className="wcpss-label" htmlFor="scoreNote">
-                    Score note
-                  </label>
-                  <input
-                    id="scoreNote"
-                    className="wcpss-input"
-                    type="text"
-                    maxLength={500}
-                    value={form.scoreNote}
-                    onChange={(e) => setForm({ ...form, scoreNote: e.target.value })}
-                    placeholder="e.g. Level 2 on writing"
-                  />
-                </div>
-                <div className="wcpss-field">
-                  <label className="wcpss-label" htmlFor="qualified">
-                    Qualified
-                  </label>
-                  <div className="wcpss-select-wrap" style={{ display: "block" }}>
-                    <select
-                      id="qualified"
-                      className="wcpss-select"
-                      style={{ width: "100%" }}
-                      value={form.qualified ?? ""}
-                      onChange={(e) => setForm({ ...form, qualified: (e.target.value || null) as "yes" | "no" | null })}
-                    >
-                      <option value="">— Select —</option>
-                      <option value="yes">Yes</option>
-                      <option value="no">No</option>
-                    </select>
+                <div className="form-grid">
+                  <div className="wcpss-field">
+                    <label className="wcpss-label" htmlFor="score">
+                      Score (%)
+                    </label>
+                    <input
+                      id="score"
+                      className="wcpss-input"
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="0.01"
+                      inputMode="decimal"
+                      value={form.score}
+                      onChange={(e) => setForm({ ...form, score: e.target.value })}
+                      placeholder="e.g. 85"
+                    />
                   </div>
-                </div>
-                <div className="wcpss-field">
-                  <label className="wcpss-label" htmlFor="permission">
-                    Printed parent permission letter
-                  </label>
-                  <div className="wcpss-select-wrap" style={{ display: "block" }}>
-                    <select
-                      id="permission"
-                      className="wcpss-select"
-                      style={{ width: "100%" }}
-                      value={form.parentPermission ?? ""}
-                      onChange={(e) =>
-                        setForm({ ...form, parentPermission: (e.target.value || null) as "yes" | "no" | null })
-                      }
-                    >
-                      <option value="">— Select —</option>
-                      <option value="yes">Yes</option>
-                      <option value="no">No</option>
-                    </select>
+                  <div className="wcpss-field">
+                    <label className="wcpss-label" htmlFor="scoreNote">
+                      Score note
+                    </label>
+                    <input
+                      id="scoreNote"
+                      className="wcpss-input"
+                      type="text"
+                      maxLength={500}
+                      value={form.scoreNote}
+                      onChange={(e) => setForm({ ...form, scoreNote: e.target.value })}
+                      placeholder="e.g. Level 2 on writing"
+                    />
+                  </div>
+                  <div className="wcpss-field">
+                    <label className="wcpss-label" htmlFor="qualified">
+                      Qualified
+                    </label>
+                    <div className="wcpss-select-wrap" style={{ display: "block" }}>
+                      <select
+                        id="qualified"
+                        className="wcpss-select"
+                        style={{ width: "100%" }}
+                        value={form.qualified ?? ""}
+                        onChange={(e) => setForm({ ...form, qualified: (e.target.value || null) as "yes" | "no" | null })}
+                      >
+                        <option value="">— Select —</option>
+                        <option value="yes">Yes</option>
+                        <option value="no">No</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="wcpss-field">
+                    <label className="wcpss-label" htmlFor="permission">
+                      Printed parent permission letter
+                    </label>
+                    <div className="wcpss-select-wrap" style={{ display: "block" }}>
+                      <select
+                        id="permission"
+                        className="wcpss-select"
+                        style={{ width: "100%" }}
+                        value={form.parentPermission ?? ""}
+                        onChange={(e) =>
+                          setForm({ ...form, parentPermission: (e.target.value || null) as "yes" | "no" | null })
+                        }
+                      >
+                        <option value="">— Select —</option>
+                        <option value="yes">Yes</option>
+                        <option value="no">No</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
                 <div className="wcpss-field">

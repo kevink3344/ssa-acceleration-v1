@@ -991,7 +991,7 @@ html:has(.drawer) {
   justify-content: center;
   align-items: center;
   gap: 32px;
-  text-align: center;
+  text-align: left;
   position: relative;
   overflow: hidden;
 }
@@ -1024,7 +1024,7 @@ html:has(.drawer) {
 }
 .auth__stats {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 16px;
   margin-top: 28px;
   width: 100%;
