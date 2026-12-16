@@ -20,6 +20,7 @@ import { reportsRouter } from "./routes/reports.js";
 import { settingsRouter } from "./routes/settings.js";
 import { statsRouter } from "./routes/stats.js";
 import { webhooksRouter } from "./routes/student-id-webhooks.js";
+import { googleFormWebhooksRouter } from "./routes/google-form-webhooks.js";
 import { submissionsRouter } from "./routes/submissions.js";
 import { usersRouter } from "./routes/users.js";
 import { webhookRouter } from "./routes/webhook.js";
@@ -78,6 +79,7 @@ export function createApp(): Express {
   app.use("/api/windows", windowsRouter);
   app.use("/api/users", usersRouter);
   app.use("/api/settings/student-id-webhooks", webhooksRouter);
+  app.use("/api/google-form-webhooks", googleFormWebhooksRouter);
   app.use("/api/settings", settingsRouter);
   app.use("/api/appearance", appearanceRouter);
   app.use("/api/reports", reportsRouter);

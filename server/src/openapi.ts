@@ -618,7 +618,54 @@ export function buildOpenApiDocument() {
           tags: ["Admin"],
           summary: "Send a sample webhook submission through the intake path",
           security: [{ bearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["name"],
+                  properties: {
+                    name: { type: "string" },
+                    form_key: { type: "string" },
+                    student_id: { type: "string" },
+                    school_id: { type: "integer" }
+                  }
+                }
+              }
+            }
+          },
           responses: { "201": { description: "Test submission accepted" }, "422": { description: "Validation failed" } }
+        }
+      },
+      "/api/google-form-webhooks": {
+        get: {
+          tags: ["Admin"],
+          summary: "List registered Google Form webhooks",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "Google Form webhooks" } }
+        },
+        post: {
+          tags: ["Admin"],
+          summary: "Register a Google Form webhook",
+          security: [{ bearerAuth: [] }],
+          responses: { "201": { description: "Created" }, "409": { description: "Form key already registered" } }
+        }
+      },
+      "/api/google-form-webhooks/{id}": {
+        patch: {
+          tags: ["Admin"],
+          summary: "Update a Google Form webhook (name, base URL, active)",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          responses: { "200": { description: "Updated" }, "404": { description: "Not found" } }
+        },
+        delete: {
+          tags: ["Admin"],
+          summary: "Delete a Google Form webhook",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          responses: { "204": { description: "Deleted" }, "404": { description: "Not found" } }
         }
       },
       "/api/webhook/events": {

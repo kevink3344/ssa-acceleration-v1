@@ -206,14 +206,14 @@ export function SubmissionsPage() {
         />
         <Tile
           value={summary.data?.awaiting}
-          label="Awaiting review"
+          label="In Progress"
           sub="Qualified not set"
           active={status === "pending"}
           onClick={() => resetToFirstPage(setStatus)("pending")}
         />
         <Tile
           value={summary.data?.flagged}
-          label="Flagged"
+          label="Needs Review"
           sub="Outside window or school unmatched"
           accent
           active={status === "flagged"}

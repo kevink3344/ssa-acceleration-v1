@@ -107,10 +107,10 @@ webhookRouter.post("/google", async (req, res) => {
 
 const testWebhookSchema = z.object({
   name: z.string().trim().min(1, "Provide a name for this test").max(120),
-  form_key: z.string().trim().min(1).max(60).optional()
+  form_key: z.string().trim().min(1).max(60).optional(),
+  student_id: z.string().trim().min(1).max(20).optional(),
+  school_id: z.coerce.number().int().positive().optional()
 });
-
-const TEST_SCHOOLS = ["Apex Elementary", "Apex Middle", "Alston Ridge Middle School", "Apex Friendship Middle"];
 
 /**
  * ADMIN/STAFF: POST /api/webhook/google/test
@@ -118,8 +118,9 @@ const TEST_SCHOOLS = ["Apex Elementary", "Apex Middle", "Alston Ridge Middle Sch
  * Sends a sample Google Forms payload through the same intake path as the live
  * webhook so staff can verify the pipeline without submitting the real form.
  * The caller supplies a `name` (recorded on the event and used in the sample
- * parent name) and optionally a `form_key` (defaults to the first registered
- * form). The attempt is recorded in dbo.webhook_events like any other, and the
+ * parent name), optionally a `form_key` (defaults to the first registered
+ * form), a `student_id`, and a `school_id` (chosen from the school list).
+ * The attempt is recorded in dbo.webhook_events like any other, and the
  * resulting submission is a normal row (flagged as a test in the audit trail).
  */
 webhookRouter.post(
@@ -132,16 +133,25 @@ webhookRouter.post(
       const body = req.body as z.infer<typeof testWebhookSchema>;
       const formKey = body.form_key ?? "ssa-standard";
 
+      let schoolName = "Apex Elementary";
+      if (body.school_id !== undefined) {
+        const school = (
+          await query<{ name: string }>(`SELECT name FROM dbo.schools WHERE id = @id`, { id: body.school_id })
+        ).recordset[0];
+        if (!school) throw new HttpError(422, "INVALID_SCHOOL", "Choose a school from the list.");
+        schoolName = school.name;
+      }
+
       const payload = {
         form_key: formKey,
         answers: [
           { label: "email", value: "test.parent@example.com" },
           { label: "parent_name", value: `Test Parent (${body.name})` },
-          { label: "school_name", value: TEST_SCHOOLS[Math.floor(Math.random() * TEST_SCHOOLS.length)] },
+          { label: "school_name", value: schoolName },
           { label: "calendar_type", value: formKey.includes("track4") ? "Track 4" : "Traditional" },
           { label: "student_first_name", value: "Test" },
           { label: "student_last_name", value: body.name },
-          { label: "student_id", value: `TEST-${Date.now().toString().slice(-8)}` },
+          { label: "student_id", value: body.student_id ?? `TEST-${Date.now().toString().slice(-8)}` },
           { label: "student_grade_level", value: "4th" },
           { label: "homeroom_teacher", value: "Ms. Test" },
           { label: "request_area", value: "Math" }

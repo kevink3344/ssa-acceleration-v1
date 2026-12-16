@@ -639,7 +639,7 @@ export interface TestGoogleWebhookResult {
 export function useTestGoogleWebhook() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { name: string; form_key?: string }) =>
+    mutationFn: (body: { name: string; form_key?: string; student_id?: string; school_id?: number }) =>
       apiRequest<TestGoogleWebhookResult>("/api/webhook/google/test", {
         method: "POST",
         body,
@@ -649,6 +649,75 @@ export function useTestGoogleWebhook() {
       qc.invalidateQueries({ queryKey: ["webhook-events"] });
       qc.invalidateQueries({ queryKey: ["submissions"] });
     }
+  });
+}
+
+export interface GoogleFormWebhook {
+  id: number;
+  name: string;
+  baseUrl: string | null;
+  formKey: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GoogleFormWebhookInput {
+  name: string;
+  baseUrl: string | null;
+  formKey: string;
+  isActive?: boolean;
+}
+
+export function useGoogleFormWebhooks() {
+  return useQuery({
+    queryKey: ["google-form-webhooks"],
+    queryFn: ({ signal }) =>
+      apiRequest<{ webhooks: GoogleFormWebhook[] }>("/api/google-form-webhooks", {
+        signal,
+        token: getAccessToken()
+      })
+  });
+}
+
+export function useCreateGoogleFormWebhook() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: GoogleFormWebhookInput) =>
+      apiRequest<{ webhook: GoogleFormWebhook }>("/api/google-form-webhooks", {
+        method: "POST",
+        body,
+        token: getAccessToken()
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["google-form-webhooks"] })
+  });
+}
+
+export function useUpdateGoogleFormWebhook() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      body
+    }: {
+      id: number;
+      body: { name?: string; baseUrl?: string | null; isActive?: boolean };
+    }) =>
+      apiRequest<{ webhook: GoogleFormWebhook }>(`/api/google-form-webhooks/${id}`, {
+        method: "PATCH",
+        body,
+        token: getAccessToken()
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["google-form-webhooks"] })
+  });
+}
+
+export function useDeleteGoogleFormWebhook() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiRequest<void>(`/api/google-form-webhooks/${id}`, { method: "DELETE", token: getAccessToken() }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["google-form-webhooks"] })
   });
 }
 
