@@ -60,17 +60,22 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     actingAs: null
   };
 
-  // "View As": an admin's token may carry an `actAs` claim that makes the
-  // request behave as the target user. Only an active admin can impersonate,
-  // and only an active account can be impersonated.
+  // "View As": an SSA staff member's token may carry an `actAs` claim that
+  // makes the request behave as the target user. Only an active SSA account
+  // can impersonate, only an active account can be impersonated, and only an
+  // administrator may view as another administrator.
   if (claims.actAs) {
-    if (user.role !== "ssa_admin") {
-      next(new HttpError(403, "FORBIDDEN", "Only an SSA administrator can view as another user."));
+    if (user.role !== "ssa_admin" && user.role !== "ssa_staff") {
+      next(new HttpError(403, "FORBIDDEN", "Only SSA staff can view as another user."));
       return;
     }
     const target = await findUserById(Number(claims.actAs.id));
     if (!target || target.status !== "active") {
       next(new HttpError(403, "ACCOUNT_INACTIVE", "The account being viewed is not active."));
+      return;
+    }
+    if (user.role === "ssa_staff" && target.role === "ssa_admin") {
+      next(new HttpError(403, "FORBIDDEN", "Only an SSA administrator can view as an administrator."));
       return;
     }
     req.auth = {

@@ -119,9 +119,9 @@ export function buildOpenApiDocument() {
       "/api/auth/view-as": {
         post: {
           tags: ["Auth"],
-          summary: "View the app as another user (SSA admin only)",
+          summary: "View the app as another user (SSA staff)",
           description:
-            "Mints an access token whose effective identity is the target user. Only active accounts can be viewed as.",
+            "Mints an access token whose effective identity is the target user. Only active accounts can be viewed as; SSA staff cannot view as an administrator.",
           security: [{ bearerAuth: [] }],
           requestBody: {
             required: true,
@@ -133,7 +133,7 @@ export function buildOpenApiDocument() {
           },
           responses: {
             "200": { description: "Access token acting as the target user" },
-            "403": { description: "Not an administrator" },
+            "403": { description: "Not SSA staff, or trying to view as an administrator" },
             "404": { description: "User not found" },
             "409": { description: "Target account is not active" }
           }

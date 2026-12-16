@@ -484,7 +484,7 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
 
               {tab === "details" && (
               <div className="drawer-panel" role="tabpanel" aria-label="Submission Details">
-              {isStaff && (
+              {isStaff ? (
                 <fieldset className="fieldset">
                   <legend>Submission details (SSA staff)</legend>
                   <div className="form-grid">
@@ -572,6 +572,36 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                       </div>
                     </div>
                   </div>
+                </fieldset>
+              ) : (
+                <fieldset className="fieldset">
+                  <legend>Submission details</legend>
+                  <dl className="kv">
+                    <dt>First name</dt>
+                    <dd>{submission.studentFirstName}</dd>
+                    <dt>Last name</dt>
+                    <dd>{submission.studentLastName}</dd>
+                    <dt>Student ID</dt>
+                    <dd className="wcpss-mono">{submission.studentId}</dd>
+                    <dt>Grade</dt>
+                    <dd>{submission.studentGradeLevel ?? "—"}</dd>
+                    <dt>Parent name</dt>
+                    <dd>{submission.parentName}</dd>
+                    <dt>Email</dt>
+                    <dd>
+                      <a href={`mailto:${submission.email}`}>{submission.email}</a>
+                    </dd>
+                    <dt>Homeroom teacher</dt>
+                    <dd>{submission.homeroomTeacher ?? "—"}</dd>
+                    <dt>Request area</dt>
+                    <dd>{submission.requestArea}</dd>
+                    <dt>Calendar type</dt>
+                    <dd>{submission.calendarType}</dd>
+                    <dt>Date received</dt>
+                    <dd>{formatDateTime(submission.receivedAt)}</dd>
+                    <dt>School</dt>
+                    <dd>{submission.schoolName ?? submission.schoolNameRaw}</dd>
+                  </dl>
                 </fieldset>
               )}
               </div>

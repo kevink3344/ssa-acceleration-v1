@@ -1227,6 +1227,17 @@ html:has(.drawer) {
   color: #fff;
 }
 
+/* "Stop" button inside the orange Viewing-as pill: white text on orange. */
+.view-as-stop {
+  color: #fff;
+  border-color: #fff;
+}
+.view-as-stop:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.18);
+  border-color: #fff;
+}
+
 /* Inline icon button beside the verification badge that re-runs the check. */
 .recheck-btn {
   display: inline-flex;

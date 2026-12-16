@@ -333,21 +333,21 @@ authRouter.post("/logout", async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
-// POST /api/auth/view-as — an admin mints a token that acts as another user
+// POST /api/auth/view-as — an SSA staff member mints a token that acts as another user
 // ---------------------------------------------------------------------------
 authRouter.post("/view-as", requireAuth, async (req, res, next) => {
   try {
     const auth = req.auth!;
-    if (auth.role !== "ssa_admin") {
-      throw new HttpError(403, "FORBIDDEN", "Only an SSA administrator can view as another user.");
+    if (auth.role !== "ssa_admin" && auth.role !== "ssa_staff") {
+      throw new HttpError(403, "FORBIDDEN", "Only SSA staff can view as another user.");
     }
     const body = req.body as { userId?: number };
     const targetId = Number(body.userId);
     if (!Number.isInteger(targetId) || targetId <= 0) {
       throw new HttpError(422, "VALIDATION_FAILED", "Choose a user to view as.");
     }
-    const admin = await findUserById(auth.userId);
-    if (!admin || admin.status !== "active") {
+    const actor = await findUserById(auth.userId);
+    if (!actor || actor.status !== "active") {
       throw new HttpError(403, "ACCOUNT_INACTIVE", "This account is not active.");
     }
     const target = await findUserById(targetId);
@@ -355,7 +355,11 @@ authRouter.post("/view-as", requireAuth, async (req, res, next) => {
     if (target.status !== "active") {
       throw new HttpError(409, "ACCOUNT_INACTIVE", "Only active accounts can be viewed as.");
     }
-    const token = issueSession(admin, {
+    // SSA staff may view as school staff or other SSA staff, but not as an admin.
+    if (auth.role === "ssa_staff" && target.role === "ssa_admin") {
+      throw new HttpError(403, "FORBIDDEN", "Only an SSA administrator can view as an administrator.");
+    }
+    const token = issueSession(actor, {
       id: target.id,
       email: target.email,
       role: target.role,
@@ -363,8 +367,8 @@ authRouter.post("/view-as", requireAuth, async (req, res, next) => {
     });
     await audit(
       {
-        actorUserId: admin.id,
-        actorLabel: admin.email,
+        actorUserId: actor.id,
+        actorLabel: actor.email,
         action: "user.view_as_started",
         entityType: "user",
         entityId: target.id,

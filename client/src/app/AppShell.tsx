@@ -204,7 +204,7 @@ export function AppShell() {
                 Viewing as {user?.firstName} {user?.lastName}
                 <button
                   type="button"
-                  className="wcpss-btn wcpss-btn--ghost wcpss-btn--sm"
+                  className="wcpss-btn wcpss-btn--ghost wcpss-btn--sm view-as-stop"
                   style={{ marginLeft: 8 }}
                   onClick={stopViewingAs}
                 >
