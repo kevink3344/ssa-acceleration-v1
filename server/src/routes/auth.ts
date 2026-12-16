@@ -2,6 +2,7 @@ import type { Request } from "express";
 import { Router } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { audit } from "../auth/audit.js";
+import { notifyAdmins } from "../services/notifications.js";
 import { hashPassword, signAccessToken, verifyPassword } from "../auth/crypto.js";
 import {
   forgotPasswordSchema,
@@ -165,6 +166,13 @@ authRouter.post("/register", registerLimiter, validateBody(registerSchema), asyn
       },
       (err) => logger.error({ err }, "Audit write failed for registration")
     );
+
+    await notifyAdmins({
+      type: "approval_pending",
+      title: "Account awaiting approval",
+      body: `${body.firstName} ${body.lastName} (${schoolRow.name}) registered and needs approval.`,
+      linkPath: "/approvals"
+    });
 
     res.status(201).json({
       message:

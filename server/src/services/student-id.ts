@@ -3,6 +3,7 @@ import { logger } from "../config/logger.js";
 import { studentIdSamplePayload } from "../routes/settings.js";
 import { activeWebhooks, recordCheck, type WebhookConfig } from "./webhooks.js";
 import { recordActivityEvent, studentIdCheckLabel } from "./activity.js";
+import { notifySchoolStaff, notifySsStaff } from "./notifications.js";
 
 export type CheckStatus = "verified" | "invalid" | "error";
 
@@ -235,7 +236,37 @@ export function validateInBackground(submissionId: number, studentId: string): v
         validation.results.map((r) => r.webhookName)
       )
     });
+
+    await notifyStudentIdResult(submissionId, validation.status, validation.error);
   })();
+}
+
+/** Tells staff when a Student ID check comes back invalid or errored. */
+export async function notifyStudentIdResult(
+  submissionId: number,
+  status: string,
+  error: string | null
+): Promise<void> {
+  if (status !== "invalid" && status !== "error") return;
+  const row = (
+    await query<{ school_id: number | null; public_id: string; student_id: string }>(
+      `SELECT school_id, public_id, student_id FROM dbo.submissions WHERE id = @id`,
+      { id: submissionId }
+    )
+  ).recordset[0];
+  if (!row) return;
+  const input = {
+    type: status === "invalid" ? ("student_id_invalid" as const) : ("student_id_error" as const),
+    title: status === "invalid" ? "Student ID not found" : "Student ID check failed",
+    body:
+      status === "invalid"
+        ? `Student ID ${row.student_id} for ${row.public_id} was not found.`
+        : `Student ID check for ${row.public_id} failed${error ? `: ${error}` : ""}.`,
+    linkPath: `/submissions?submissionId=${submissionId}`,
+    submissionId
+  };
+  await notifySchoolStaff(row.school_id, input);
+  if (status === "error") await notifySsStaff(input);
 }
 
 export { recordCheck };

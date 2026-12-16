@@ -13,6 +13,7 @@ import { WebhookLogPage } from "../pages/WebhookLogPage.js";
 import { ReportsPage } from "../pages/ReportsPage.js";
 import { AuditTrailPage } from "../pages/AuditTrailPage.js";
 import { SchoolMatchingPage } from "../pages/SchoolMatchingPage.js";
+import { NotificationsPage } from "../pages/NotificationsPage.js";
 
 export function App() {
   return (
@@ -33,6 +34,7 @@ export function App() {
             <Route path="submissions" element={<SubmissionsPage />} />
             <Route path="submissions/new" element={<AddSubmissionPage />} />
             <Route path="reports" element={<ReportsPage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
             <Route element={<RequireAdmin />}>
               <Route path="approvals" element={<ApprovalsPage />} />
               <Route path="settings" element={<SettingsPage />} />

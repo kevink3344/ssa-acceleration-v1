@@ -5,6 +5,7 @@ import { matchSchool, queueMatchReview } from "./school-match.js";
 import { validateInBackground } from "./student-id.js";
 import { recordActivityEvent, recordAddedLabel } from "./activity.js";
 import { findDuplicate } from "./duplicates.js";
+import { notifySchoolStaff, notifySsStaff } from "./notifications.js";
 import type { SubmissionInput } from "./submission-schemas.js";
 
 export interface IntakeResult {
@@ -197,6 +198,36 @@ export async function createSubmission(
   });
 
   validateInBackground(id, input.studentId);
+
+  const linkPath = `/submissions?submissionId=${id}`;
+  const studentLabel = `${input.studentFirstName} ${input.studentLastName}`;
+  if (windowStatus === "outside") {
+    await notifySchoolStaff(schoolId, {
+      type: "submission_flagged",
+      title: "Submission received outside the window",
+      body: `${studentLabel} (${publicId}) was received outside the testing window.`,
+      linkPath,
+      submissionId: id
+    });
+  }
+  if (duplicateOf !== null) {
+    await notifySchoolStaff(schoolId, {
+      type: "submission_flagged",
+      title: "Duplicate submission received",
+      body: `${studentLabel} (${publicId}) matches an existing ${input.requestArea} request.`,
+      linkPath,
+      submissionId: id
+    });
+  }
+  if (matchMethod === "fuzzy" || matchMethod === "unresolved") {
+    await notifySsStaff({
+      type: "school_match_review",
+      title: "School match needs review",
+      body: `"${input.schoolName}" could not be matched confidently for ${publicId}.`,
+      linkPath: "/school-matching",
+      submissionId: id
+    });
+  }
 
   return {
     id,

@@ -24,6 +24,7 @@ import { submissionsRouter } from "./routes/submissions.js";
 import { usersRouter } from "./routes/users.js";
 import { webhookRouter } from "./routes/webhook.js";
 import { webhookEventsRouter } from "./routes/webhook-events.js";
+import { notificationsRouter } from "./routes/notifications.js";
 import { windowsRouter } from "./routes/windows.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -81,6 +82,7 @@ export function createApp(): Express {
   app.use("/api/appearance", appearanceRouter);
   app.use("/api/reports", reportsRouter);
   app.use("/api/audit", auditRouter);
+  app.use("/api/notifications", notificationsRouter);
   app.use("/api/submissions", submissionsRouter);
   app.use("/api/webhook/events", webhookEventsRouter);
   app.use("/api/webhook", webhookRouter);

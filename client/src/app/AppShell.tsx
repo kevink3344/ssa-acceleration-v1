@@ -19,6 +19,7 @@ import {
 import { useHealth } from "../api/useHealth.js";
 import { useWindows } from "../api/hooks.js";
 import { useAuth } from "./AuthContext.js";
+import { NotificationBell } from "../components/NotificationBell.js";
 import { applyTheme, readTheme, saveTheme, type Theme } from "./theme.js";
 
 interface NavItem {
@@ -118,7 +119,6 @@ export function AppShell() {
         <div className="side__brand">
           <img src="/wcpss_logo.svg" alt="Wake County Public Schools" />
         </div>
-        <div className="side__brand-sub">SSA Acceleration</div>
         <nav className="side__nav">
           {nav.map((item) =>
             item.enabled ? (
@@ -212,6 +212,7 @@ export function AppShell() {
                 >
                   {theme === "dark" ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
                 </button>
+                <NotificationBell />
                 <button
                   className="icon-btn"
                   type="button"

@@ -7,7 +7,8 @@ import type { Request } from "express";
 import { HttpError } from "../middleware/errors.js";
 import { pagination, parseIdParam, validateBody } from "../middleware/validate.js";
 import { createSubmission } from "../services/intake.js";
-import { recordChecks, validateInBackground, validateStudentId } from "../services/student-id.js";
+import { notifyStudentIdResult, recordChecks, validateInBackground, validateStudentId } from "../services/student-id.js";
+import { notifySchoolStaff } from "../services/notifications.js";
 import { recordActivityEvent, recordEditedLabel, studentIdCheckLabel } from "../services/activity.js";
 import {
   commentSchema,
@@ -787,6 +788,15 @@ submissionsRouter.patch("/:id", async (req, res, next) => {
     if (studentIdChanged) {
       validateInBackground(after.id, after.student_id);
     }
+    if (body["qualified"] !== undefined && after.qualified !== before.qualified && after.school_id !== null) {
+      await notifySchoolStaff(after.school_id, {
+        type: "submission_reviewed",
+        title: "Submission reviewed",
+        body: `${after.public_id} was marked ${after.qualified === "yes" ? "qualified" : "not qualified"}.`,
+        linkPath: `/submissions?submissionId=${after.id}`,
+        submissionId: after.id
+      });
+    }
 
     const activityChanges: string[] = [];
     if (studentIdChanged) activityChanges.push(`Student ID ${before.student_id} → ${after.student_id} (re-verification started)`);
@@ -947,6 +957,7 @@ submissionsRouter.post("/:id/verify-student-id", async (req, res, next) => {
         result.results.map((r) => r.webhookName)
       )
     });
+    await notifyStudentIdResult(row.id, result.status, result.error);
     res.json({
       status: result.status,
       canvasId: result.canvasId,

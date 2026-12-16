@@ -465,6 +465,85 @@ export function useAudit(query: AuditQuery = {}) {
   });
 }
 
+export interface NotificationItem {
+  id: number;
+  type: string;
+  title: string;
+  body: string | null;
+  linkPath: string | null;
+  submissionId: number | null;
+  readAt: string | null;
+  archivedAt: string | null;
+  createdAt: string;
+}
+
+export type NotificationFilter = "all" | "unread" | "read" | "archived";
+
+export function useNotifications(enabled = true) {
+  return useQuery({
+    queryKey: ["notifications", "bell"],
+    queryFn: ({ signal }) =>
+      apiRequest<{ notifications: NotificationItem[]; unread: number; total: number }>(
+        "/api/notifications?filter=all&limit=30",
+        { signal, token: getAccessToken() }
+      ),
+    enabled,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true
+  });
+}
+
+export function useNotificationList(filter: NotificationFilter, limit = 100) {
+  return useQuery({
+    queryKey: ["notifications", "list", filter, limit],
+    queryFn: ({ signal }) =>
+      apiRequest<{ notifications: NotificationItem[]; unread: number; total: number }>(
+        `/api/notifications?filter=${filter}&limit=${limit}`,
+        { signal, token: getAccessToken() }
+      ),
+    placeholderData: (prev) => prev
+  });
+}
+
+export function useArchiveNotification() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, archived }: { id: number; archived: boolean }) =>
+      apiRequest<{ ok: boolean }>(`/api/notifications/${id}/archive`, {
+        method: "POST",
+        body: { archived },
+        token: getAccessToken()
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications"] })
+  });
+}
+
+export function useMarkNotificationRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiRequest<{ ok: boolean }>(`/api/notifications/${id}/read`, {
+        method: "POST",
+        body: {},
+        token: getAccessToken()
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications"] })
+  });
+}
+
+export function useMarkAllNotificationsRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiRequest<{ ok: boolean }>("/api/notifications/read-all", {
+        method: "POST",
+        body: {},
+        token: getAccessToken()
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications"] })
+  });
+}
+
 export async function downloadFile(path: string, filename: string): Promise<void> {
   const response = await fetch(path, { headers: { Authorization: `Bearer ${getAccessToken() ?? ""}` } });
   if (!response.ok) throw new Error(`Download failed (${response.status})`);
