@@ -1,5 +1,5 @@
-import { Navigate, Route, Routes } from "react-router-dom";
-import { AppRoot, AppShell, RequireAuth, RequireSsa } from "./AppRoot.js";
+import { Route, Routes } from "react-router-dom";
+import { AppRoot, AppShell, HomeRedirect, RequireAuth, RequireSsa } from "./AppRoot.js";
 import { DashboardPage } from "../pages/DashboardPage.js";
 import { NotFoundPage } from "../pages/NotFoundPage.js";
 import { SignInPage } from "../pages/SignInPage.js";
@@ -29,7 +29,7 @@ export function App() {
         {/* Signed-in shell */}
         <Route element={<RequireAuth />}>
           <Route element={<AppShell />}>
-            <Route index element={<Navigate to="/dashboard" replace />} />
+            <Route index element={<HomeRedirect />} />
             <Route path="dashboard" element={<DashboardPage />} />
             <Route path="submissions" element={<SubmissionsPage />} />
             <Route path="submissions/new" element={<AddSubmissionPage />} />

@@ -1,4 +1,4 @@
-import { Outlet } from "react-router-dom";
+import { Navigate, Outlet } from "react-router-dom";
 import { AppShell } from "./AppShell.js";
 import { AuthProvider } from "./AuthContext.js";
 import { RequireAuth } from "./RequireAuth.js";
@@ -42,6 +42,16 @@ export function RequireSsa() {
   const { isStaff } = useAuth();
   if (!isStaff) return <ForbiddenPage />;
   return <Outlet />;
+}
+
+/**
+ * Landing route: a real administrator lands on the Dashboard; everyone else
+ * (school staff, SSA staff, and an admin viewing as someone) lands on
+ * Submissions, since the Dashboard is admin-only.
+ */
+export function HomeRedirect() {
+  const { isAdmin, viewingAs } = useAuth();
+  return <Navigate to={isAdmin && !viewingAs ? "/dashboard" : "/submissions"} replace />;
 }
 
 export function AppRoot() {

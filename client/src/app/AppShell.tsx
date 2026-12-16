@@ -29,12 +29,14 @@ interface NavItem {
   enabled: boolean;
   /** Roles that may see this item. Omitted means every signed-in role. */
   roles?: Array<"ssa_admin" | "ssa_staff" | "school_staff">;
+  /** Only shown to a real administrator, not while viewing as someone else. */
+  adminOnly?: boolean;
 }
 
 const SSA_ROLES: Array<"ssa_admin" | "ssa_staff"> = ["ssa_admin", "ssa_staff"];
 
 const NAV: NavItem[] = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, enabled: true },
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, enabled: true, adminOnly: true },
   { to: "/submissions", label: "Submissions", icon: Table2, enabled: true },
   { to: "/reports", label: "Reports", icon: PieChart, enabled: true },
   { to: "/webhook-log", label: "Webhook Log", icon: Webhook, enabled: true, roles: SSA_ROLES },
@@ -65,7 +67,11 @@ export function AppShell() {
   const windowLabel = activeWindow
     ? `${activeWindow.label} · ${activeWindow.status === "open" ? "window open" : activeWindow.status}`
     : null;
-  const nav = NAV.filter((item) => !item.roles || (user !== null && item.roles.includes(user.role)));
+  const nav = NAV.filter(
+    (item) =>
+      (!item.roles || (user !== null && item.roles.includes(user.role))) &&
+      (!item.adminOnly || (isAdmin && !viewingAs))
+  );
 
   useEffect(() => {
     applyTheme(theme);
