@@ -668,6 +668,92 @@ export function buildOpenApiDocument() {
           responses: { "204": { description: "Deleted" }, "404": { description: "Not found" } }
         }
       },
+      "/api/feature-schemas": {
+        get: {
+          tags: ["Admin"],
+          summary: "List registered feature schemas (SSA admin)",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "Feature schemas" } }
+        },
+        post: {
+          tags: ["Admin"],
+          summary: "Register a feature schema (SSA admin)",
+          security: [{ bearerAuth: [] }],
+          responses: { "201": { description: "Created" }, "409": { description: "Feature key already exists" } }
+        }
+      },
+      "/api/feature-schemas/{featureKey}": {
+        get: {
+          tags: ["Admin"],
+          summary: "One feature schema",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "featureKey", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Feature schema" }, "404": { description: "Not found" } }
+        },
+        patch: {
+          tags: ["Admin"],
+          summary: "Edit a feature schema (never the key)",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "featureKey", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Updated" }, "404": { description: "Not found" } }
+        },
+        delete: {
+          tags: ["Admin"],
+          summary: "405 — deactivate the schema instead",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "featureKey", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "405": { description: "Schemas are never deleted" } }
+        }
+      },
+      "/api/feature-values/{featureKey}": {
+        get: {
+          tags: ["Admin"],
+          summary: "The caller's live feature records",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "featureKey", in: "path", required: true, schema: { type: "string" } },
+            { name: "scopeKey", in: "query", schema: { type: "string" } },
+            { name: "limit", in: "query", schema: { type: "integer" } }
+          ],
+          responses: { "200": { description: "Feature values" }, "404": { description: "Unknown or inactive feature" } }
+        },
+        post: {
+          tags: ["Admin"],
+          summary: "Upsert one feature record (validated against its schema)",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "featureKey", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "201": { description: "Saved" }, "422": { description: "Validation failed" } }
+        },
+        delete: {
+          tags: ["Admin"],
+          summary: "Clear all of the caller's records for a feature",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "featureKey", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Cleared" } }
+        }
+      },
+      "/api/feature-values/{featureKey}/{id}": {
+        patch: {
+          tags: ["Admin"],
+          summary: "Update one of the caller's feature records",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "featureKey", in: "path", required: true, schema: { type: "string" } },
+            { name: "id", in: "path", required: true, schema: { type: "string" } }
+          ],
+          responses: { "200": { description: "Updated" }, "404": { description: "Not found" } }
+        },
+        delete: {
+          tags: ["Admin"],
+          summary: "Delete one of the caller's feature records",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "featureKey", in: "path", required: true, schema: { type: "string" } },
+            { name: "id", in: "path", required: true, schema: { type: "string" } }
+          ],
+          responses: { "204": { description: "Deleted" }, "404": { description: "Not found" } }
+        }
+      },
       "/api/webhook/events": {
         get: {
           tags: ["Admin"],
