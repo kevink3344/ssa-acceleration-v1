@@ -34,9 +34,9 @@ export function CollapsibleCard({ id, title, subtitle, actions, children, footer
             <span className="wcpss-card__title">{title}</span>
             {subtitle && <span className="wcpss-card__sub">{subtitle}</span>}
           </span>
-          <ChevronDown size={18} aria-hidden="true" className="collapsible-chevron" />
         </button>
         {actions && <div className="wcpss-row">{actions}</div>}
+        <ChevronDown size={18} aria-hidden="true" className="collapsible-chevron" />
       </div>
       {open && (
         <div id={id ? `${id}-body` : undefined}>

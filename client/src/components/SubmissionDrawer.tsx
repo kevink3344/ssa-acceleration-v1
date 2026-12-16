@@ -8,7 +8,7 @@ import {
   useUpdateSubmission,
   useVerifyStudentId
 } from "../api/submissions.js";
-import { downloadFile, useSchools } from "../api/hooks.js";
+import { downloadFile, useSchools, useWindows } from "../api/hooks.js";
 import { useAuth, isApiError } from "../app/AuthContext.js";
 import { FormAlert } from "./AuthLayout.js";
 import { VerifiedBadge, formatDateTime } from "./SubmissionBadges.js";
@@ -50,6 +50,7 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
   const verify = useVerifyStudentId(submissionId);
   const checks = useSubmissionChecks(submissionId);
   const schools = useSchools();
+  const windows = useWindows();
 
   const [form, setForm] = useState<FormState | null>(null);
   const [comment, setComment] = useState("");
@@ -61,6 +62,14 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
   const widthRef = useRef(width);
 
   const submission = detail.data?.submission ?? null;
+  const windowRange = (() => {
+    if (!submission) return null;
+    const win = windows.data?.windows.find((w) => w.schoolYear === submission.schoolYear);
+    if (!win) return null;
+    const opens = submission.calendarGroup === "track4" ? win.track4Opens : win.standardOpens;
+    const closes = submission.calendarGroup === "track4" ? win.track4Closes : win.standardCloses;
+    return `from ${formatDateTime(opens)} to ${formatDateTime(closes)}`;
+  })();
 
   useEffect(() => {
     if (submission) setForm(fromSubmission(submission));
@@ -241,6 +250,7 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                 >
                   Activity
                   <span className="drawer-tab__count">{detail.data?.comments.length ?? 0}</span>
+
                 </button>
               </div>
 
@@ -296,6 +306,11 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                     <span className="wcpss-pill wcpss-pill--vacant" style={{ marginLeft: 6 }}>
                       Duplicate
                     </span>
+                  )}
+                  {windowRange && (
+                    <div className="wcpss-muted" style={{ fontSize: 12, marginTop: 4 }}>
+                      The testing window for this entry was {windowRange}.
+                    </div>
                   )}
                 </dd>
                 {submission.schoolId === null && (
@@ -505,20 +520,32 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                 <div className="timeline">
                   {detail.data?.comments.length === 0 && (
                     <div className="wcpss-muted" style={{ fontSize: 12.5 }}>
-                      No comments yet.
+                      No activity yet.
                     </div>
                   )}
-                  {detail.data?.comments.map((c: SubmissionComment) => (
-                    <div className="tl-item" key={c.id}>
-                      <div className="tl-dot">{initials(c.author)}</div>
-                      <div className="tl-body">
-                        <div className="tl-meta">
-                          <b style={{ color: "var(--wcpss-ink-strong)" }}>{c.author}</b> · {formatDateTime(c.createdAt)}
+                  {detail.data?.comments.map((c: SubmissionComment) =>
+                    c.eventType === "comment" ? (
+                      <div className="tl-item" key={c.id}>
+                        <div className="tl-dot">{initials(c.author)}</div>
+                        <div className="tl-body">
+                          <div className="tl-meta">
+                            <b style={{ color: "var(--wcpss-ink-strong)" }}>{c.author}</b> · {formatDateTime(c.createdAt)}
+                          </div>
+                          <p>{c.body}</p>
                         </div>
-                        <p>{c.body}</p>
                       </div>
-                    </div>
-                  ))}
+                    ) : (
+                      <div className="tl-item tl-item--event" key={c.id}>
+                        <div className="tl-dot tl-dot--event" aria-hidden="true">
+                          {c.eventType === "student_id_checked" ? "✓" : "+"}
+                        </div>
+                        <div className="tl-body">
+                          <div className="tl-meta">{formatDateTime(c.createdAt)}</div>
+                          <p>{c.body}</p>
+                        </div>
+                      </div>
+                    )
+                  )}
                 </div>
                 <textarea
                   className="wcpss-textarea"

@@ -158,7 +158,8 @@ async function replayOne(id: number, userId: number, ip: string | null) {
 
   const outcome = await handleGoogleWebhookPayload(parsed, {
     ip,
-    actorLabel: `replay:${id}`
+    actorLabel: `replay:${id}`,
+    origin: "replay"
   });
 
   const newId = await recordWebhookEvent({

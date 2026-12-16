@@ -66,7 +66,10 @@ webhookRouter.post("/google", async (req, res) => {
     };
   } else {
     try {
-      outcome = await handleGoogleWebhookPayload(req.body, { ip });
+      outcome = await handleGoogleWebhookPayload(req.body, {
+        ip,
+        origin: classifyWebhookOrigin(userAgent, req.body)
+      });
     } catch (err) {
       outcome = {
         status: "failed",
@@ -147,7 +150,8 @@ webhookRouter.post(
 
       const outcome = await handleGoogleWebhookPayload(payload, {
         ip: clientIp(req),
-        actorLabel: `webhook-test:${body.name}`
+        actorLabel: `webhook-test:${body.name}`,
+        origin: "test"
       });
 
       const raw = JSON.stringify(payload);

@@ -8,6 +8,7 @@ import { HttpError } from "../middleware/errors.js";
 import { pagination, parseIdParam, validateBody } from "../middleware/validate.js";
 import { createSubmission } from "../services/intake.js";
 import { recordChecks, validateInBackground, validateStudentId } from "../services/student-id.js";
+import { recordActivityEvent, studentIdCheckLabel } from "../services/activity.js";
 import {
   commentSchema,
   manualSubmissionSchema,
@@ -655,10 +656,11 @@ submissionsRouter.get("/:id", async (req, res, next) => {
       user_id: number | null;
       author_label: string;
       body: string;
+      event_type: string;
       created_at: Date;
     }>(
-      `SELECT id, user_id, author_label, body, created_at FROM dbo.submission_comments
-       WHERE submission_id = @id ORDER BY created_at ASC`,
+      `SELECT id, user_id, author_label, body, event_type, created_at FROM dbo.submission_comments
+       WHERE submission_id = @id ORDER BY created_at ASC, id ASC`,
       { id: row.id }
     );
     res.json({
@@ -668,6 +670,7 @@ submissionsRouter.get("/:id", async (req, res, next) => {
         userId: c.user_id,
         author: c.author_label,
         body: c.body,
+        eventType: c.event_type,
         createdAt: c.created_at.toISOString()
       }))
     });
@@ -873,6 +876,14 @@ submissionsRouter.post("/:id/verify-student-id", async (req, res, next) => {
       }
     );
     await recordChecks(row.id, result.results);
+    await recordActivityEvent({
+      submissionId: row.id,
+      eventType: "student_id_checked",
+      body: studentIdCheckLabel(
+        result.status,
+        result.results.map((r) => r.webhookName)
+      )
+    });
     res.json({
       status: result.status,
       canvasId: result.canvasId,

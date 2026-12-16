@@ -5,8 +5,8 @@ import { FormAlert } from "./AuthLayout.js";
 import { CollapsibleCard } from "./CollapsibleCard.js";
 
 const FORM_KEYS = [
-  { value: "ssa-standard-2027", label: "Standard (Leadership, Modified, Tracks 1–3, Traditional)" },
-  { value: "ssa-track4-2027", label: "Track 4 Calendar Only" }
+  { value: "ssa-standard", label: "Standard (Leadership, Modified, Tracks 1–3, Traditional)" },
+  { value: "ssa-track4", label: "Track 4 Calendar Only" }
 ];
 
 /**
@@ -17,7 +17,7 @@ const FORM_KEYS = [
 export function GoogleFormWebhookSection() {
   const test = useTestGoogleWebhook();
   const [name, setName] = useState("");
-  const [formKey, setFormKey] = useState(FORM_KEYS[0]?.value ?? "ssa-standard-2027");
+  const [formKey, setFormKey] = useState(FORM_KEYS[0]?.value ?? "ssa-standard");
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ publicId: string | null; eventId: number | null; name: string } | null>(
     null

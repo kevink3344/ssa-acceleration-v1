@@ -3,6 +3,7 @@ import { logger } from "../config/logger.js";
 import { calendarGroup, evaluateWindow, resolveSchoolYear } from "./windows.js";
 import { matchSchool, queueMatchReview } from "./school-match.js";
 import { validateInBackground } from "./student-id.js";
+import { recordActivityEvent, recordAddedLabel } from "./activity.js";
 import type { SubmissionInput } from "./submission-schemas.js";
 
 export interface IntakeResult {
@@ -96,6 +97,8 @@ export async function createSubmission(
     schoolMatchMethod?: string;
     schoolNameRaw?: string;
     receivedAt?: Date;
+    /** Where a webhook submission came from (form / api / test / replay). */
+    origin?: string | null;
   }
 ): Promise<IntakeResult> {
   const receivedAt = options.receivedAt ?? new Date();
@@ -202,6 +205,12 @@ export async function createSubmission(
       );
     }
   }
+
+  await recordActivityEvent({
+    submissionId: id,
+    eventType: "record_added",
+    body: `Record added via ${recordAddedLabel(options.source, options.origin)}`
+  });
 
   validateInBackground(id, input.studentId);
 

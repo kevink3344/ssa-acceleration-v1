@@ -49,6 +49,7 @@ export interface SubmissionComment {
   userId: number | null;
   author: string;
   body: string;
+  eventType: "comment" | "record_added" | "student_id_checked";
   createdAt: string;
 }
 

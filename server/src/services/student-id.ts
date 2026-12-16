@@ -2,6 +2,7 @@ import { query } from "../db/pool.js";
 import { logger } from "../config/logger.js";
 import { studentIdSamplePayload } from "../routes/settings.js";
 import { activeWebhooks, recordCheck, type WebhookConfig } from "./webhooks.js";
+import { recordActivityEvent, studentIdCheckLabel } from "./activity.js";
 
 export type CheckStatus = "verified" | "invalid" | "error";
 
@@ -225,6 +226,15 @@ export function validateInBackground(submissionId: number, studentId: string): v
         error: validation.error ? validation.error.slice(0, 300) : null
       }
     ).catch((err) => logger.error({ err, submissionId }, "Could not store Student ID validation result"));
+
+    await recordActivityEvent({
+      submissionId,
+      eventType: "student_id_checked",
+      body: studentIdCheckLabel(
+        validation.status,
+        validation.results.map((r) => r.webhookName)
+      )
+    });
   })();
 }
 

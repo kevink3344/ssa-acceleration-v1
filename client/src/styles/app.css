@@ -271,7 +271,6 @@ html:has(.drawer) {
   flex: 1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   padding: 16px 18px;
   border: 0;
@@ -291,14 +290,16 @@ html:has(.drawer) {
 }
 .collapsible-chevron {
   flex: 0 0 auto;
+  margin-left: auto;
+  margin-right: 18px;
   color: var(--wcpss-muted);
   transition: transform 0.15s ease;
 }
-.collapsible-toggle[aria-expanded="true"] .collapsible-chevron {
+.wcpss-card.is-open .collapsible-chevron {
   transform: rotate(180deg);
 }
 .collapsible-head > .wcpss-row {
-  padding-right: 18px;
+  padding-right: 0;
 }
 
 /* Dark mode: the sidebar follows the dark surface palette instead of the
@@ -658,6 +659,7 @@ html:has(.drawer) {
 /* ---- Drawer tabs (Submission detail) ------------------------------------ */
 .drawer-tabs {
   display: flex;
+  align-self: start;
   gap: 2px;
   border-bottom: 1px solid var(--wcpss-line);
   margin: -6px 0 2px;
@@ -1179,6 +1181,7 @@ html:has(.drawer) {
   padding: 18px 20px;
   overflow-y: auto;
   display: grid;
+  align-content: start;
   gap: 16px;
   flex: 1;
 }
@@ -1293,6 +1296,15 @@ html:has(.drawer) {
 .tl-meta {
   font-size: 11.5px;
   color: var(--wcpss-muted);
+}
+/* System activity entries (record added, Student ID checked). */
+.tl-dot--event {
+  background: var(--wcpss-surface);
+  color: var(--wcpss-muted);
+  border-color: var(--wcpss-line);
+}
+.tl-item--event .tl-body p {
+  color: var(--wcpss-ink);
 }
 
 /* Per-endpoint Student ID check results under the ID in the drawer. */
@@ -1474,6 +1486,11 @@ html:has(.drawer) {
   }
   .wcpss-table--cards thead {
     display: none;
+  }
+  .wcpss-table--cards caption {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
   }
   .wcpss-table--cards,
   .wcpss-table--cards tbody,

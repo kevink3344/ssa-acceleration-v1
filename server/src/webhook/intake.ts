@@ -50,7 +50,7 @@ interface FormRow {
  */
 export async function handleGoogleWebhookPayload(
   body: unknown,
-  meta: { ip?: string | null; actorLabel?: string } = {}
+  meta: { ip?: string | null; actorLabel?: string; origin?: string | null } = {}
 ): Promise<IntakeOutcome> {
   const parsed = webhookPayloadSchema.safeParse(body);
   if (!parsed.success) {
@@ -143,7 +143,8 @@ export async function handleGoogleWebhookPayload(
       {
         source: "google_form",
         formId: form.id,
-        formKey: form.form_key
+        formKey: form.form_key,
+        origin: meta.origin ?? null
       }
     );
 
