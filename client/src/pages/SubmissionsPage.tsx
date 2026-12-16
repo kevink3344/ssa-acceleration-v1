@@ -151,6 +151,36 @@ export function SubmissionsPage() {
               : "Every school · filter by school, calendar, and review status"}
           </div>
         </div>
+        <div className="spacer" style={{ flex: 1 }} />
+        <div className="wcpss-row">
+          <select
+            className="wcpss-select"
+            value={effectiveYear}
+            onChange={(e) => resetToFirstPage(setYear)(e.target.value)}
+            aria-label="School year"
+            style={{ minWidth: 140 }}
+          >
+            {yearOptions.length === 0 && <option value="">No year yet</option>}
+            {yearOptions.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+          <select
+            className="wcpss-select"
+            value={calendar}
+            onChange={(e) => resetToFirstPage(setCalendar)(e.target.value)}
+            aria-label="Calendar type"
+            style={{ minWidth: 140 }}
+          >
+            {CALENDAR_FILTERS.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {notice && (
@@ -192,16 +222,6 @@ export function SubmissionsPage() {
       </section>
 
       <div className="toolbar">
-        <div className="wcpss-select-wrap">
-          <select className="wcpss-select" style={{ minWidth: 150 }} value={effectiveYear} onChange={(e) => resetToFirstPage(setYear)(e.target.value)}>
-            {yearOptions.length === 0 && <option value="">No year yet</option>}
-            {yearOptions.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-        </div>
         {isStaff && (
           <div className="wcpss-select-wrap">
             <select className="wcpss-select" style={{ minWidth: 200 }} value={schoolId} onChange={(e) => resetToFirstPage(setSchoolId)(e.target.value)}>
@@ -219,15 +239,6 @@ export function SubmissionsPage() {
             <option value="">All areas</option>
             <option value="Math">Math</option>
             <option value="ELA">ELA</option>
-          </select>
-        </div>
-        <div className="wcpss-select-wrap">
-          <select className="wcpss-select" style={{ minWidth: 150 }} value={calendar} onChange={(e) => resetToFirstPage(setCalendar)(e.target.value)}>
-            {CALENDAR_FILTERS.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
           </select>
         </div>
         <div className="wcpss-select-wrap">

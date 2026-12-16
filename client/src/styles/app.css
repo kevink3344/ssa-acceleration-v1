@@ -1195,6 +1195,18 @@ html:has(.drawer) {
 }
 
 /* ---- Student ID verification marks ------------------------------------- */
+/* The Student ID value, badge, and re-check button align on one baseline. */
+.student-id-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.student-id-row .verified,
+.student-id-row .recheck-btn {
+  margin-left: 0;
+  vertical-align: middle;
+}
+
 .verified {
   display: inline-flex;
   align-items: center;

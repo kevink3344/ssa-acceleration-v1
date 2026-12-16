@@ -275,8 +275,9 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
               <div className="drawer-panel" role="tabpanel" aria-label="General">
               <dl className="kv">
                 <dt>Student ID</dt>
-                <dd className="wcpss-mono">
-                  {submission.studentId} <VerifiedBadge submission={submission} />
+                <dd className="wcpss-mono student-id-row">
+                  <span>{submission.studentId}</span>
+                  <VerifiedBadge submission={submission} />
                   <button
                     type="button"
                     className="recheck-btn"
