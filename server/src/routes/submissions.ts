@@ -56,7 +56,8 @@ interface SubmissionRow {
   window_status: string;
   received_at: Date;
   source: string;
-  score: string | null;
+  score: number | null;
+  score_note: string | null;
   qualified: string | null;
   qualified_at: Date | null;
   parent_permission: string | null;
@@ -104,7 +105,8 @@ function toApi(row: SubmissionRow) {
     windowStatus: row.window_status,
     receivedAt: row.received_at.toISOString(),
     source: row.source,
-    score: row.score,
+    score: row.score === null ? null : Number(row.score),
+    scoreNote: row.score_note,
     qualified: row.qualified,
     qualifiedAt: row.qualified_at?.toISOString() ?? null,
     parentPermission: row.parent_permission,
@@ -357,6 +359,7 @@ submissionsRouter.get("/export.csv", async (req, res, next) => {
       "Window",
       "Duplicate",
       "Score",
+      "Score Note",
       "Qualified",
       "Printed Parent Permission Letter",
       "SSA Folder",
@@ -383,7 +386,8 @@ submissionsRouter.get("/export.csv", async (req, res, next) => {
           row.received_at.toISOString(),
           row.window_status,
           row.is_duplicate ? "yes" : "no",
-          row.score,
+          row.score === null ? "" : `${row.score}`,
+          row.score_note ?? "",
           row.qualified ?? "",
           row.parent_permission ?? "",
           row.ssa_folder ?? "",
@@ -519,7 +523,8 @@ submissionsRouter.get("/:id/export.pdf", async (req, res, next) => {
       ["Received", row.received_at.toISOString()],
       ["Window", row.window_status],
       ["Duplicate", row.is_duplicate ? "yes" : "no"],
-      ["Score", row.score ?? "—"],
+      ["Score", row.score === null ? "—" : `${row.score}%`],
+      ["Score note", row.score_note ?? "—"],
       ["Qualified", row.qualified ?? "Pending"],
       ["Parent permission", row.parent_permission ?? "Pending"],
       ["SSA folder", row.ssa_folder ?? "Pending"],
@@ -709,6 +714,7 @@ submissionsRouter.patch("/:id", async (req, res, next) => {
     const params: Record<string, string | number | null | Buffer | Date> = { id: before.id };
     const map: Array<[string, string, string]> = [
       ["score", "score", "score"],
+      ["scoreNote", "score_note", "scoreNote"],
       ["qualified", "qualified", "qualified"],
       ["parentPermission", "parent_permission", "parentPermission"],
       ["ssaFolder", "ssa_folder", "ssaFolder"],
@@ -825,6 +831,7 @@ submissionsRouter.patch("/:id", async (req, res, next) => {
         entityId: before.id,
         before: {
           score: before.score,
+          scoreNote: before.score_note,
           qualified: before.qualified,
           parentPermission: before.parent_permission,
           ssaFolder: before.ssa_folder,

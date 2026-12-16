@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, X } from "lucide-react";
+import { Download, RotateCw, X } from "lucide-react";
 import type { Submission, SubmissionComment, SubmissionUpdate } from "../api/submissions.js";
 import {
   useAddComment,
@@ -149,7 +149,8 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
     setError(null);
     const body: SubmissionUpdate = {
       rowVersion: submission.rowVersion,
-      score: form.score.trim() || null,
+      score: form.score.trim() === "" ? null : Number(form.score),
+      scoreNote: form.scoreNote.trim() || null,
       qualified: form.qualified,
       parentPermission: form.parentPermission,
       ssaFolder: form.ssaFolder,
@@ -276,6 +277,30 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                 <dt>Student ID</dt>
                 <dd className="wcpss-mono">
                   {submission.studentId} <VerifiedBadge submission={submission} />
+                  <button
+                    type="button"
+                    className="recheck-btn"
+                    onClick={() => verify.mutate()}
+                    disabled={verify.isPending}
+                    title="Re-check Student ID"
+                    aria-label="Re-check Student ID"
+                  >
+                    <RotateCw className={verify.isPending ? "is-spinning" : undefined} aria-hidden="true" />
+                  </button>
+                  {verify.data && (
+                    <span
+                      className={
+                        verify.data.status === "verified"
+                          ? "wcpss-pill wcpss-pill--filled"
+                          : verify.data.status === "invalid" || verify.data.status === "assumed"
+                            ? "wcpss-pill wcpss-pill--vacant"
+                            : "wcpss-pill wcpss-pill--neutral"
+                      }
+                      style={{ marginLeft: 6 }}
+                    >
+                      {verify.data.status === "assumed" ? "not validated" : verify.data.status} · {verify.data.latencyMs} ms
+                    </span>
+                  )}
                   {submission.studentCanvasId && (
                     <span className="wcpss-muted" style={{ marginLeft: 8, fontSize: 12 }}>
                       Canvas {submission.studentCanvasId}
@@ -337,41 +362,37 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                 )}
               </dl>
 
-              <div className="wcpss-row">
-                <button
-                  className="wcpss-btn wcpss-btn--ghost wcpss-btn--sm"
-                  onClick={() => verify.mutate()}
-                  disabled={verify.isPending}
-                >
-                  {verify.isPending ? "Checking…" : "Re-check Student ID"}
-                </button>
-                {verify.data && (
-                  <span
-                    className={
-                      verify.data.status === "verified"
-                        ? "wcpss-pill wcpss-pill--filled"
-                        : verify.data.status === "invalid" || verify.data.status === "assumed"
-                          ? "wcpss-pill wcpss-pill--vacant"
-                          : "wcpss-pill wcpss-pill--neutral"
-                    }
-                  >
-                    {verify.data.status === "assumed" ? "not validated" : verify.data.status} · {verify.data.latencyMs} ms
-                  </span>
-                )}
-              </div>
               <fieldset className="fieldset">
                 <legend>School staff review</legend>
                 <div className="wcpss-field">
                   <label className="wcpss-label" htmlFor="score">
-                    Score
+                    Score (%)
                   </label>
                   <input
                     id="score"
                     className="wcpss-input"
-                    type="text"
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="0.01"
+                    inputMode="decimal"
                     value={form.score}
                     onChange={(e) => setForm({ ...form, score: e.target.value })}
                     placeholder="e.g. 85"
+                  />
+                </div>
+                <div className="wcpss-field">
+                  <label className="wcpss-label" htmlFor="scoreNote">
+                    Score note
+                  </label>
+                  <input
+                    id="scoreNote"
+                    className="wcpss-input"
+                    type="text"
+                    maxLength={500}
+                    value={form.scoreNote}
+                    onChange={(e) => setForm({ ...form, scoreNote: e.target.value })}
+                    placeholder="e.g. Level 2 on writing"
                   />
                 </div>
                 <div className="wcpss-field">
@@ -642,6 +663,7 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
 
 interface FormState {
   score: string;
+  scoreNote: string;
   qualified: "yes" | "no" | null;
   parentPermission: "yes" | "no" | null;
   ssaFolder: "yes" | "no" | null;
@@ -685,7 +707,8 @@ function parseLocalInput(value: string): Date | null {
 
 function fromSubmission(s: Submission): FormState {
   return {
-    score: s.score ?? "",
+    score: s.score === null ? "" : String(s.score),
+    scoreNote: s.scoreNote ?? "",
     qualified: s.qualified,
     parentPermission: s.parentPermission,
     ssaFolder: s.ssaFolder,

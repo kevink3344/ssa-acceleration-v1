@@ -501,7 +501,7 @@ export function buildOpenApiDocument() {
           tags: ["Submissions"],
           summary: "Update review fields (and, for SSA staff, the submission details)",
           description:
-            "Requires the current rowVersion; a stale version returns 409. School staff may change score, qualified, parentPermission, ssaFolder, currentPlacement, and additionalInformation. Changing studentId resets verification and re-runs the Student ID check; changing receivedAt re-evaluates the submission window; changing studentId or requestArea recomputes the duplicate flag.",
+            "Requires the current rowVersion; a stale version returns 409. School staff may change score, scoreNote, qualified, parentPermission, ssaFolder, currentPlacement, and additionalInformation. Changing studentId resets verification and re-runs the Student ID check; changing receivedAt re-evaluates the submission window; changing studentId or requestArea recomputes the duplicate flag.",
           security: [{ bearerAuth: [] }],
           parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
           requestBody: {
@@ -513,7 +513,8 @@ export function buildOpenApiDocument() {
                   required: ["rowVersion"],
                   properties: {
                     rowVersion: { type: "string" },
-                    score: { type: "string", nullable: true },
+                    score: { type: "number", minimum: 0, maximum: 100, nullable: true },
+                    scoreNote: { type: "string", maxLength: 500, nullable: true },
                     qualified: { type: "string", enum: ["yes", "no"], nullable: true },
                     parentPermission: { type: "string", enum: ["yes", "no"], nullable: true },
                     ssaFolder: { type: "string", enum: ["yes", "no"], nullable: true },

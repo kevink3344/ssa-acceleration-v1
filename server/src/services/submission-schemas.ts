@@ -103,7 +103,13 @@ export type ManualSubmission = z.infer<typeof manualSubmissionSchema>;
 
 /** Fields school staff may change. SSA staff may change everything. */
 const reviewFieldsShape = {
-  score: z.string().trim().max(40).nullable().optional(),
+  score: z.coerce
+    .number()
+    .min(0, "Score must be between 0 and 100")
+    .max(100, "Score must be between 0 and 100")
+    .nullable()
+    .optional(),
+  scoreNote: z.string().trim().max(500).nullable().optional(),
   qualified: z.enum(["yes", "no"]).nullable().optional(),
   parentPermission: z.enum(["yes", "no"]).nullable().optional(),
   ssaFolder: z.enum(["yes", "no"]).nullable().optional(),
@@ -115,6 +121,7 @@ const reviewFieldsShape = {
 function hasReviewChange(v: Record<string, unknown>): boolean {
   return (
     v["score"] !== undefined ||
+    v["scoreNote"] !== undefined ||
     v["qualified"] !== undefined ||
     v["parentPermission"] !== undefined ||
     v["ssaFolder"] !== undefined ||

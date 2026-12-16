@@ -1227,6 +1227,46 @@ html:has(.drawer) {
   color: #fff;
 }
 
+/* Inline icon button beside the verification badge that re-runs the check. */
+.recheck-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0;
+  vertical-align: -5px;
+  border: 1px solid transparent;
+  border-radius: var(--wcpss-radius);
+  background: transparent;
+  color: var(--wcpss-primary-text);
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+.recheck-btn:hover:not(:disabled) {
+  background: var(--wcpss-tint);
+  border-color: var(--wcpss-primary);
+  color: var(--wcpss-primary-strong);
+}
+.recheck-btn svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+.recheck-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.recheck-btn .is-spinning {
+  animation: recheck-spin 0.8s linear infinite;
+}
+@keyframes recheck-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* Compact square mark for dense table cells: tick when verified, outline
    box when not yet checked, cross when the ID was not found. */
 .verified-mark {
