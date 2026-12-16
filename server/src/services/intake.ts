@@ -4,6 +4,7 @@ import { calendarGroup, evaluateWindow, resolveSchoolYear } from "./windows.js";
 import { matchSchool, queueMatchReview } from "./school-match.js";
 import { validateInBackground } from "./student-id.js";
 import { recordActivityEvent, recordAddedLabel } from "./activity.js";
+import { findDuplicate } from "./duplicates.js";
 import type { SubmissionInput } from "./submission-schemas.js";
 
 export interface IntakeResult {
@@ -60,23 +61,6 @@ async function nextPublicId(formId: number | null, schoolYear: string): Promise<
     candidate = `${prefix}${String(seq).padStart(6, "0")}`;
   }
   return candidate;
-}
-
-/** Same student, year, and subject ⇒ duplicate of the earliest match. */
-async function findDuplicate(
-  schoolYear: string,
-  studentId: string,
-  requestArea: string
-): Promise<number | null> {
-  const result = await query<{ id: number }>(
-    `
-    SELECT TOP 1 id FROM dbo.submissions
-    WHERE school_year = @year AND student_id = @studentId AND request_area = @area AND deleted_at IS NULL
-    ORDER BY received_at ASC, id ASC
-    `,
-    { year: schoolYear, studentId, area: requestArea }
-  );
-  return result.recordset[0]?.id ?? null;
 }
 
 /**

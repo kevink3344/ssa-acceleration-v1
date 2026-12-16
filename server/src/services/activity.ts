@@ -1,7 +1,7 @@
 import { query } from "../db/pool.js";
 import { logger } from "../config/logger.js";
 
-export type ActivityEventType = "record_added" | "student_id_checked";
+export type ActivityEventType = "record_added" | "student_id_checked" | "record_edited";
 
 export interface ActivityEvent {
   submissionId: number;
@@ -38,6 +38,11 @@ export function recordAddedLabel(source: "google_form" | "manual", origin?: stri
   if (origin === "test") return "API test";
   if (origin === "replay") return "replay";
   return "Google Form";
+}
+
+/** Human label for a change made to an existing record. */
+export function recordEditedLabel(changes: string[]): string {
+  return `Record edited: ${changes.join("; ")}`;
 }
 
 /** Human label for the Student ID check result. */

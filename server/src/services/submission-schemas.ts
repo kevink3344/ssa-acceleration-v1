@@ -139,7 +139,11 @@ export const ssaStaffUpdateSchema = z
     requestArea: z.enum(["Math", "ELA"]).optional(),
     homeroomTeacher: z.string().trim().max(200).nullable().optional(),
     calendarType: z.string().trim().min(1).max(30).optional(),
-    schoolId: z.coerce.number().int().positive().nullable().optional()
+    schoolId: z.coerce.number().int().positive().nullable().optional(),
+    receivedAt: z
+      .string()
+      .refine((v) => !Number.isNaN(Date.parse(v)), "Enter a valid date and time")
+      .optional()
   })
   .refine(
     (v) => hasReviewChange(v) || Object.keys(v).filter((k) => k !== "rowVersion").length > 0,

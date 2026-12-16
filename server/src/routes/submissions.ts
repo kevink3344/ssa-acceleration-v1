@@ -8,7 +8,7 @@ import { HttpError } from "../middleware/errors.js";
 import { pagination, parseIdParam, validateBody } from "../middleware/validate.js";
 import { createSubmission } from "../services/intake.js";
 import { recordChecks, validateInBackground, validateStudentId } from "../services/student-id.js";
-import { recordActivityEvent, studentIdCheckLabel } from "../services/activity.js";
+import { recordActivityEvent, recordEditedLabel, studentIdCheckLabel } from "../services/activity.js";
 import {
   commentSchema,
   manualSubmissionSchema,
@@ -16,7 +16,9 @@ import {
   ssaStaffUpdateSchema,
   type ManualSubmission
 } from "../services/submission-schemas.js";
-import { calendarGroup } from "../services/windows.js";
+import { calendarGroup, windowForYear } from "../services/windows.js";
+import { findDuplicate } from "../services/duplicates.js";
+import { deriveEditEffects } from "../services/submission-edit.js";
 import { canAccessSchool } from "../services/submission-scope.js";
 import { PdfBuilder, truncate } from "../services/pdf.js";
 
@@ -703,7 +705,7 @@ submissionsRouter.patch("/:id", async (req, res, next) => {
     }
 
     const sets: string[] = [];
-    const params: Record<string, string | number | null | Buffer> = { id: before.id };
+    const params: Record<string, string | number | null | Buffer | Date> = { id: before.id };
     const map: Array<[string, string, string]> = [
       ["score", "score", "score"],
       ["qualified", "qualified", "qualified"],
@@ -736,20 +738,72 @@ submissionsRouter.patch("/:id", async (req, res, next) => {
       sets.push("qualified_by_user_id = CASE WHEN @qualified IS NULL THEN NULL ELSE @actor END");
       params["actor"] = auth.userId;
     }
-    if (body["studentId"] !== undefined && String(body["studentId"]) !== before.student_id) {
+    const window = body["receivedAt"] !== undefined ? await windowForYear(before.school_year) : null;
+    const effects = deriveEditEffects(
+      {
+        studentId: before.student_id,
+        requestArea: before.request_area,
+        calendarType: before.calendar_type,
+        receivedAt: before.received_at,
+        isDuplicate: before.is_duplicate
+      },
+      body as { studentId?: string; requestArea?: string; calendarType?: string; receivedAt?: string },
+      window
+    );
+    const { studentIdChanged, receivedAtChanged, duplicateInputsChanged } = effects;
+
+    if (studentIdChanged) {
       sets.push("student_id_verified = 'unverified'");
       sets.push("student_canvas_id = NULL");
       sets.push("student_id_checked_at = NULL");
       sets.push("student_id_check_error = NULL");
     }
+
+    if (receivedAtChanged) {
+      sets.push("received_at = @receivedAt");
+      params["receivedAt"] = effects.nextReceivedAt;
+      sets.push("window_status = @windowStatus");
+      params["windowStatus"] = effects.windowStatus;
+      sets.push("window_id = @windowId");
+      params["windowId"] = window?.id ?? null;
+    }
+
+    if (duplicateInputsChanged) {
+      const nextStudentId = body["studentId"] !== undefined ? String(body["studentId"]) : before.student_id;
+      const nextArea = body["requestArea"] !== undefined ? String(body["requestArea"]) : before.request_area;
+      const duplicateOf = await findDuplicate(before.school_year, nextStudentId, nextArea, before.id);
+      sets.push("is_duplicate = @isDuplicate");
+      params["isDuplicate"] = duplicateOf !== null ? 1 : 0;
+      sets.push("duplicate_of_id = @duplicateOfId");
+      params["duplicateOfId"] = duplicateOf;
+    }
+
     if (sets.length === 0) throw new HttpError(422, "VALIDATION_FAILED", "Nothing to update.");
     sets.push("updated_at = SYSUTCDATETIME()");
 
     await query(`UPDATE dbo.submissions SET ${sets.join(", ")} WHERE id = @id`, params);
     const after = await loadSubmission(before.id);
 
-    if (body["studentId"] !== undefined && after.student_id !== before.student_id) {
+    if (studentIdChanged) {
       validateInBackground(after.id, after.student_id);
+    }
+
+    const activityChanges: string[] = [];
+    if (studentIdChanged) activityChanges.push(`Student ID ${before.student_id} → ${after.student_id} (re-verification started)`);
+    if (receivedAtChanged) {
+      activityChanges.push(
+        `Date received ${before.received_at.toISOString()} → ${after.received_at.toISOString()} (window: ${after.window_status})`
+      );
+    }
+    if (studentIdChanged || (body["requestArea"] !== undefined && String(body["requestArea"]) !== before.request_area)) {
+      activityChanges.push(after.is_duplicate ? "Flagged as duplicate" : "Duplicate flag cleared");
+    }
+    if (activityChanges.length > 0) {
+      await recordActivityEvent({
+        submissionId: before.id,
+        eventType: "record_edited",
+        body: recordEditedLabel(activityChanges)
+      });
     }
 
     await audit(
@@ -765,7 +819,16 @@ submissionsRouter.patch("/:id", async (req, res, next) => {
           parentPermission: before.parent_permission,
           ssaFolder: before.ssa_folder,
           currentPlacement: before.current_placement,
-          additionalInformation: before.additional_information
+          additionalInformation: before.additional_information,
+          studentId: before.student_id,
+          parentName: before.parent_name,
+          email: before.email,
+          requestArea: before.request_area,
+          calendarType: before.calendar_type,
+          schoolId: before.school_id,
+          receivedAt: before.received_at.toISOString(),
+          windowStatus: before.window_status,
+          isDuplicate: before.is_duplicate
         },
         after: body,
         ip: clientIp(req)

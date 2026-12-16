@@ -62,6 +62,21 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
   const widthRef = useRef(width);
 
   const submission = detail.data?.submission ?? null;
+  const receivedAtDirty = Boolean(
+    submission && form && toLocalInput(form.receivedAt) !== toLocalInput(submission.receivedAt)
+  );
+  const receivedAtWindow = (() => {
+    if (!submission || !form || !receivedAtDirty) return null;
+    const parsed = parseLocalInput(form.receivedAt);
+    if (!parsed) return { valid: false as const };
+    const win = windows.data?.windows.find((w) => w.schoolYear === submission.schoolYear);
+    if (!win) return { valid: true as const, within: false, range: null };
+    const track4 = /track\s*4/i.test(form.calendarType);
+    const opens = new Date(track4 ? win.track4Opens : win.standardOpens);
+    const closes = new Date(track4 ? win.track4Closes : win.standardCloses);
+    const within = parsed.getTime() >= opens.getTime() && parsed.getTime() <= closes.getTime();
+    return { valid: true as const, within, range: `from ${formatDateTime(opens.toISOString())} to ${formatDateTime(closes.toISOString())}` };
+  })();
   const windowRange = (() => {
     if (!submission) return null;
     const win = windows.data?.windows.find((w) => w.schoolYear === submission.schoolYear);
@@ -152,7 +167,8 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
         requestArea: form.requestArea,
         homeroomTeacher: form.homeroomTeacher || null,
         calendarType: form.calendarType,
-        schoolId: form.schoolId ? Number(form.schoolId) : null
+        schoolId: form.schoolId ? Number(form.schoolId) : null,
+        receivedAt: (parseLocalInput(form.receivedAt) ?? new Date(form.receivedAt)).toISOString()
       });
     }
     try {
@@ -452,6 +468,11 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                     <Field label="First name" value={form.studentFirstName} onChange={(v) => setForm({ ...form, studentFirstName: v })} />
                     <Field label="Last name" value={form.studentLastName} onChange={(v) => setForm({ ...form, studentLastName: v })} />
                     <Field label="Student ID" value={form.studentId} onChange={(v) => setForm({ ...form, studentId: v })} />
+                    {form.studentId !== submission.studentId && (
+                      <div className="wcpss-muted" style={{ fontSize: 12, gridColumn: "1 / -1" }}>
+                        Saving will re-verify this Student ID.
+                      </div>
+                    )}
                     <Field label="Grade" value={form.studentGradeLevel} onChange={(v) => setForm({ ...form, studentGradeLevel: v })} />
                     <Field label="Parent name" value={form.parentName} onChange={(v) => setForm({ ...form, parentName: v })} />
                     <Field label="Email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} />
@@ -487,6 +508,28 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                         </select>
                       </div>
                     </div>
+                    <div className="wcpss-field">
+                      <label className="wcpss-label" htmlFor="received-at">
+                        Date received
+                      </label>
+                      <input
+                        id="received-at"
+                        className="wcpss-input"
+                        type="datetime-local"
+                        step="1"
+                        value={toLocalInput(form.receivedAt)}
+                        onChange={(e) => setForm({ ...form, receivedAt: e.target.value })}
+                      />
+                    </div>
+                    {receivedAtWindow && (
+                      <div className="wcpss-muted" style={{ fontSize: 12, gridColumn: "1 / -1" }}>
+                        {!receivedAtWindow.valid
+                          ? "Enter a valid date and time."
+                          : receivedAtWindow.within
+                            ? `This date falls within the ${form.calendarType} window${receivedAtWindow.range ? ` (${receivedAtWindow.range})` : ""}.`
+                            : `This date falls outside the ${form.calendarType} window${receivedAtWindow.range ? ` (${receivedAtWindow.range})` : ""}.`}
+                      </div>
+                    )}
                     <div className="wcpss-field">
                       <span className="wcpss-label">School</span>
                       <div className="wcpss-select-wrap" style={{ display: "block" }}>
@@ -537,7 +580,7 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                     ) : (
                       <div className="tl-item tl-item--event" key={c.id}>
                         <div className="tl-dot tl-dot--event" aria-hidden="true">
-                          {c.eventType === "student_id_checked" ? "✓" : "+"}
+                          {c.eventType === "student_id_checked" ? "✓" : c.eventType === "record_edited" ? "✎" : "+"}
                         </div>
                         <div className="tl-body">
                           <div className="tl-meta">{formatDateTime(c.createdAt)}</div>
@@ -614,6 +657,30 @@ interface FormState {
   homeroomTeacher: string;
   calendarType: string;
   schoolId: string;
+  receivedAt: string;
+}
+
+/** ISO timestamp → the "YYYY-MM-DDTHH:mm:ss" local value a datetime-local input expects. */
+function toLocalInput(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+/** Parses a datetime-local value as local time (older engines treat it as UTC). */
+function parseLocalInput(value: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value);
+  if (!m) return null;
+  const d = new Date(
+    Number(m[1]),
+    Number(m[2]) - 1,
+    Number(m[3]),
+    Number(m[4]),
+    Number(m[5]),
+    Number(m[6] ?? "0")
+  );
+  return Number.isNaN(d.getTime()) ? null : d;
 }
 
 function fromSubmission(s: Submission): FormState {
@@ -633,7 +700,8 @@ function fromSubmission(s: Submission): FormState {
     requestArea: s.requestArea,
     homeroomTeacher: s.homeroomTeacher ?? "",
     calendarType: s.calendarType,
-    schoolId: s.schoolId ? String(s.schoolId) : ""
+    schoolId: s.schoolId ? String(s.schoolId) : "",
+    receivedAt: s.receivedAt
   };
 }
 

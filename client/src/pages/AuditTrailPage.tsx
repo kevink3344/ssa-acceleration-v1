@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Download, Search } from "lucide-react";
 import { isApiError } from "../app/AuthContext.js";
 import { downloadFile, useAudit } from "../api/hooks.js";
@@ -167,8 +168,19 @@ export function AuditTrailPage() {
                 </td>
                 <td>{actionPill(e.action)}</td>
                 <td className="wcpss-mono">
-                  {e.entityType}
-                  {e.entityId ? ` #${e.entityId}` : ""}
+                  {e.entityType === "submission" && e.entityId ? (
+                    <Link
+                      to={`/submissions?submissionId=${encodeURIComponent(e.entityId)}`}
+                      title="Open the submission record"
+                    >
+                      {e.entityType} #{e.entityId}
+                    </Link>
+                  ) : (
+                    <>
+                      {e.entityType}
+                      {e.entityId ? ` #${e.entityId}` : ""}
+                    </>
+                  )}
                 </td>
                 <td>
                   {e.before && (

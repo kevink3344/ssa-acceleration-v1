@@ -42,7 +42,7 @@ export function SubmissionsPage() {
   const years = useSubmissionYears();
   const schools = useSchools();
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const activeYear = windows.data?.active?.schoolYear ?? "";
   const [year, setYear] = useState<string>("");
   const [schoolId, setSchoolId] = useState<string>(
@@ -56,8 +56,26 @@ export function SubmissionsPage() {
   const [sort, setSort] = useState<"received" | "student" | "school">("received");
   const [dir, setDir] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | null>(() => {
+    const raw = searchParams.get("submissionId");
+    const id = raw ? Number(raw) : NaN;
+    return Number.isInteger(id) && id > 0 ? id : null;
+  });
   const [notice, setNotice] = useState<string | null>(null);
+
+  // Keep the open record in the URL so a link (e.g. from the Audit Trail) can open it.
+  function openSubmission(id: number | null) {
+    setSelected(id);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (id === null) next.delete("submissionId");
+        else next.set("submissionId", String(id));
+        return next;
+      },
+      { replace: true }
+    );
+  }
 
   const effectiveYear = year || activeYear || (years.data?.years[0] ?? "");
   const summary = useSubmissionSummary(effectiveYear || undefined);
@@ -330,11 +348,11 @@ export function SubmissionsPage() {
                 key={s.id}
                 className={rowClass(s)}
                 tabIndex={0}
-                onClick={() => setSelected(s.id)}
+                onClick={() => openSubmission(s.id)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    setSelected(s.id);
+                    openSubmission(s.id);
                   }
                 }}
               >
@@ -397,7 +415,7 @@ export function SubmissionsPage() {
       {selected !== null && (
         <SubmissionDrawer
           submissionId={selected}
-          onClose={() => setSelected(null)}
+          onClose={() => openSubmission(null)}
           onSaved={(message) => setNotice(message)}
         />
       )}

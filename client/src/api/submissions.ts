@@ -49,7 +49,7 @@ export interface SubmissionComment {
   userId: number | null;
   author: string;
   body: string;
-  eventType: "comment" | "record_added" | "student_id_checked";
+  eventType: "comment" | "record_added" | "student_id_checked" | "record_edited";
   createdAt: string;
 }
 
@@ -140,6 +140,7 @@ export interface SubmissionUpdate {
   homeroomTeacher?: string | null;
   calendarType?: string;
   schoolId?: number | null;
+  receivedAt?: string;
 }
 
 export function useUpdateSubmission() {
