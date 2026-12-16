@@ -51,6 +51,8 @@ export interface AccessTokenClaims {
   role: string;
   schoolId: number | null;
   email: string;
+  /** Set when an admin is viewing the app as another user. */
+  actAs?: { id: number; email: string; role: string; schoolId: number | null };
 }
 
 export function signAccessToken(claims: AccessTokenClaims): string {
@@ -72,11 +74,13 @@ export function verifyAccessToken(token: string): AccessTokenClaims | null {
       audience: "ssa-web"
     }) as JwtPayload & Partial<AccessTokenClaims>;
     if (!decoded.sub || !decoded.role) return null;
+    const actAs = (decoded as { actAs?: AccessTokenClaims["actAs"] }).actAs;
     return {
       sub: decoded.sub,
       role: decoded.role,
       schoolId: decoded.schoolId ?? null,
-      email: decoded.email ?? ""
+      email: decoded.email ?? "",
+      ...(actAs ? { actAs } : {})
     };
   } catch {
     return null;

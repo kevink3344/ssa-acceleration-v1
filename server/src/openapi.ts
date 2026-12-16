@@ -116,6 +116,29 @@ export function buildOpenApiDocument() {
       "/api/auth/me": {
         get: { tags: ["Auth"], summary: "Current user", security: [{ bearerAuth: [] }], responses: { "200": { description: "Current user" } } }
       },
+      "/api/auth/view-as": {
+        post: {
+          tags: ["Auth"],
+          summary: "View the app as another user (SSA admin only)",
+          description:
+            "Mints an access token whose effective identity is the target user. Only active accounts can be viewed as.",
+          security: [{ bearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: { type: "object", required: ["userId"], properties: { userId: { type: "integer" } } }
+              }
+            }
+          },
+          responses: {
+            "200": { description: "Access token acting as the target user" },
+            "403": { description: "Not an administrator" },
+            "404": { description: "User not found" },
+            "409": { description: "Target account is not active" }
+          }
+        }
+      },
       "/api/auth/forgot-password": {
         post: { tags: ["Auth"], summary: "Request a password reset", responses: { "200": { description: "Always succeeds" } } }
       },

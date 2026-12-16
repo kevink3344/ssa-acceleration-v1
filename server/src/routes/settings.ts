@@ -145,7 +145,7 @@ async function upsert(key: string, value: string | null, userId: number): Promis
   );
 }
 
-settingsRouter.use(requireAuth, requireRole("ssa_admin"));
+settingsRouter.use(requireAuth, requireRole("ssa_admin", "ssa_staff"));
 
 // GET /api/settings — every admin setting, secrets redacted
 settingsRouter.get("/", async (_req, res, next) => {

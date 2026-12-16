@@ -10,7 +10,7 @@ import { matchSchool, queueMatchReview, rememberAlias, type MatchMethod } from "
 
 export const schoolMatchRouter: Router = Router();
 
-schoolMatchRouter.use(requireAuth, requireRole("ssa_admin"));
+schoolMatchRouter.use(requireAuth, requireRole("ssa_admin", "ssa_staff"));
 
 interface ReviewRow {
   id: number;

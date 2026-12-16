@@ -11,6 +11,8 @@ export interface AuthContext {
   email: string;
   firstName: string;
   lastName: string;
+  /** Present when an admin is viewing the app as this user. */
+  actingAs: { adminId: number; adminEmail: string } | null;
 }
 
 declare global {
@@ -54,8 +56,33 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     schoolId: user.school_id,
     email: user.email,
     firstName: user.first_name,
-    lastName: user.last_name
+    lastName: user.last_name,
+    actingAs: null
   };
+
+  // "View As": an admin's token may carry an `actAs` claim that makes the
+  // request behave as the target user. Only an active admin can impersonate,
+  // and only an active account can be impersonated.
+  if (claims.actAs) {
+    if (user.role !== "ssa_admin") {
+      next(new HttpError(403, "FORBIDDEN", "Only an SSA administrator can view as another user."));
+      return;
+    }
+    const target = await findUserById(Number(claims.actAs.id));
+    if (!target || target.status !== "active") {
+      next(new HttpError(403, "ACCOUNT_INACTIVE", "The account being viewed is not active."));
+      return;
+    }
+    req.auth = {
+      userId: target.id,
+      role: target.role,
+      schoolId: target.school_id,
+      email: target.email,
+      firstName: target.first_name,
+      lastName: target.last_name,
+      actingAs: { adminId: user.id, adminEmail: user.email }
+    };
+  }
   next();
 }
 

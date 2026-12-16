@@ -33,7 +33,7 @@ usersRouter.use(requireAuth);
 // ---------------------------------------------------------------------------
 // GET /api/users — approvals queue and staff directory (ssa_admin)
 // ---------------------------------------------------------------------------
-usersRouter.get("/", requireRole("ssa_admin"), async (req, res, next) => {
+usersRouter.get("/", requireRole("ssa_admin", "ssa_staff"), async (req, res, next) => {
   try {
     const statusRaw = typeof req.query["status"] === "string" ? req.query["status"] : undefined;
     const roleRaw = typeof req.query["role"] === "string" ? req.query["role"] : undefined;
@@ -61,7 +61,7 @@ usersRouter.get("/", requireRole("ssa_admin"), async (req, res, next) => {
 // ---------------------------------------------------------------------------
 // POST /api/users — admin creates an active account directly (no email step)
 // ---------------------------------------------------------------------------
-usersRouter.post("/", requireRole("ssa_admin"), validateBody(createUserSchema), async (req, res, next) => {
+usersRouter.post("/", requireRole("ssa_admin", "ssa_staff"), validateBody(createUserSchema), async (req, res, next) => {
   try {
     const body = req.body as ReturnType<typeof createUserSchema.parse>;
 
@@ -135,7 +135,7 @@ usersRouter.post("/", requireRole("ssa_admin"), validateBody(createUserSchema), 
 // ---------------------------------------------------------------------------
 // GET /api/users/:id
 // ---------------------------------------------------------------------------
-usersRouter.get("/:id", requireRole("ssa_admin"), async (req, res, next) => {
+usersRouter.get("/:id", requireRole("ssa_admin", "ssa_staff"), async (req, res, next) => {
   try {
     const id = parseIdParam(req);
     const user = await findUserById(id);
@@ -149,7 +149,7 @@ usersRouter.get("/:id", requireRole("ssa_admin"), async (req, res, next) => {
 // ---------------------------------------------------------------------------
 // POST /api/users/:id/approve
 // ---------------------------------------------------------------------------
-usersRouter.post("/:id/approve", requireRole("ssa_admin"), validateBody(approveSchema), async (req, res, next) => {
+usersRouter.post("/:id/approve", requireRole("ssa_admin", "ssa_staff"), validateBody(approveSchema), async (req, res, next) => {
   try {
     const id = parseIdParam(req);
     const body = req.body as { role?: "ssa_admin" | "ssa_staff" | "school_staff"; schoolId?: number | null };
@@ -161,6 +161,9 @@ usersRouter.post("/:id/approve", requireRole("ssa_admin"), validateBody(approveS
     }
     if (user.status === "active") {
       throw new HttpError(409, "ALREADY_APPROVED", "This account is already approved.");
+    }
+    if (req.auth!.role !== "ssa_admin" && body.role === "ssa_admin") {
+      throw new HttpError(403, "FORBIDDEN", "Only an SSA administrator can grant administrator access.");
     }
 
     const role = body.role ?? user.role;
@@ -196,7 +199,7 @@ usersRouter.post("/:id/approve", requireRole("ssa_admin"), validateBody(approveS
 // ---------------------------------------------------------------------------
 // POST /api/users/:id/reject
 // ---------------------------------------------------------------------------
-usersRouter.post("/:id/reject", requireRole("ssa_admin"), validateBody(rejectSchema), async (req, res, next) => {
+usersRouter.post("/:id/reject", requireRole("ssa_admin", "ssa_staff"), validateBody(rejectSchema), async (req, res, next) => {
   try {
     const id = parseIdParam(req);
     const { reason } = req.body as { reason?: string };
@@ -229,7 +232,7 @@ usersRouter.post("/:id/reject", requireRole("ssa_admin"), validateBody(rejectSch
 // ---------------------------------------------------------------------------
 // PATCH /api/users/:id — role, school, status, name
 // ---------------------------------------------------------------------------
-usersRouter.patch("/:id", requireRole("ssa_admin"), validateBody(updateUserSchema), async (req, res, next) => {
+usersRouter.patch("/:id", requireRole("ssa_admin", "ssa_staff"), validateBody(updateUserSchema), async (req, res, next) => {
   try {
     const id = parseIdParam(req);
     const body = req.body as {
@@ -252,6 +255,10 @@ usersRouter.patch("/:id", requireRole("ssa_admin"), validateBody(updateUserSchem
     }
     if (id === req.auth!.userId && (body.status === "disabled" || body.role !== undefined)) {
       throw new HttpError(409, "PROTECTED", "You cannot change your own role or disable your own account.");
+    }
+    // Only an administrator may grant or revoke administrator access or change roles.
+    if (req.auth!.role !== "ssa_admin" && (body.role !== undefined || body.status === "disabled")) {
+      throw new HttpError(403, "FORBIDDEN", "Only an SSA administrator can change roles or disable accounts.");
     }
 
     await updateUserFields(id, {

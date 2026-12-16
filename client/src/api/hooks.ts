@@ -612,7 +612,7 @@ export function useReportByWeek(filters: ReportFilters = {}) {
   });
 }
 
-export function useReportBySchool(filters: ReportFilters = {}, limit = 10) {
+export function useReportBySchool(filters: ReportFilters = {}, limit = 10, enabled = true) {
   return useQuery({
     queryKey: ["reports", "by-school", filters, limit],
     queryFn: ({ signal }) => {
@@ -622,7 +622,8 @@ export function useReportBySchool(filters: ReportFilters = {}, limit = 10) {
         signal,
         token: getAccessToken()
       });
-    }
+    },
+    enabled
   });
 }
 

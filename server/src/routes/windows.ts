@@ -103,7 +103,7 @@ windowsRouter.get("/", async (_req, res, next) => {
 // ---------------------------------------------------------------------------
 // POST /api/windows — add next year's dates
 // ---------------------------------------------------------------------------
-windowsRouter.post("/", requireRole("ssa_admin"), validateBody(windowBodySchema), async (req, res, next) => {
+windowsRouter.post("/", requireRole("ssa_admin", "ssa_staff"), validateBody(windowBodySchema), async (req, res, next) => {
   try {
     const body = req.body as z.infer<typeof windowBodySchema>;
     const existing = await query<{ id: number }>(
@@ -157,7 +157,7 @@ windowsRouter.post("/", requireRole("ssa_admin"), validateBody(windowBodySchema)
 // ---------------------------------------------------------------------------
 // PATCH /api/windows/:id — edit dates (audited; never re-evaluates history)
 // ---------------------------------------------------------------------------
-windowsRouter.patch("/:id", requireRole("ssa_admin"), validateBody(updateWindowSchema), async (req, res, next) => {
+windowsRouter.patch("/:id", requireRole("ssa_admin", "ssa_staff"), validateBody(updateWindowSchema), async (req, res, next) => {
   try {
     const id = parseIdParam(req);
     const body = req.body as z.infer<typeof updateWindowSchema>;
@@ -217,7 +217,7 @@ windowsRouter.patch("/:id", requireRole("ssa_admin"), validateBody(updateWindowS
 // ---------------------------------------------------------------------------
 // POST /api/windows/:id/activate — exactly one active year
 // ---------------------------------------------------------------------------
-windowsRouter.post("/:id/activate", requireRole("ssa_admin"), async (req, res, next) => {
+windowsRouter.post("/:id/activate", requireRole("ssa_admin", "ssa_staff"), async (req, res, next) => {
   try {
     const id = parseIdParam(req);
     const target = await loadWindow(id);

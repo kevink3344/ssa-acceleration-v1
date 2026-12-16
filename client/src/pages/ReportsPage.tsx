@@ -56,7 +56,7 @@ export function ReportsPage() {
 
   const summary = useReportSummary(filters);
   const byWeek = useReportByWeek(filters);
-  const bySchool = useReportBySchool(filters, 10);
+  const bySchool = useReportBySchool(filters, 10, isStaff);
 
   const weeks = useMemo(
     () =>

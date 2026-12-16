@@ -54,7 +54,7 @@ const putSchema = z.object({ panelId: z.string().trim().min(1).max(60) });
 appearanceRouter.put(
   "/login-panel",
   requireAuth,
-  requireRole("ssa_admin"),
+  requireRole("ssa_admin", "ssa_staff"),
   validateBody(putSchema),
   async (req, res, next) => {
     try {

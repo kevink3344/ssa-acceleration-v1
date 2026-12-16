@@ -19,7 +19,7 @@ import { studentIdSamplePayload } from "./settings.js";
 
 export const webhooksRouter: Router = Router();
 
-webhooksRouter.use(requireAuth, requireRole("ssa_admin"));
+webhooksRouter.use(requireAuth, requireRole("ssa_admin", "ssa_staff"));
 
 async function loadWebhook(id: number): Promise<WebhookRow> {
   const result = await query<WebhookRow>("SELECT * FROM dbo.student_id_webhooks WHERE id = @id", { id });

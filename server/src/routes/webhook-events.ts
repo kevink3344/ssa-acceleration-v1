@@ -15,7 +15,7 @@ import { handleGoogleWebhookPayload } from "../webhook/intake.js";
 
 export const webhookEventsRouter: Router = Router();
 
-webhookEventsRouter.use(requireAuth, requireRole("ssa_admin"));
+webhookEventsRouter.use(requireAuth, requireRole("ssa_admin", "ssa_staff"));
 
 function toApi(row: Omit<WebhookEventRow, "payload_raw"> & { payload_raw?: string | null }, includePayload = false) {
   return {

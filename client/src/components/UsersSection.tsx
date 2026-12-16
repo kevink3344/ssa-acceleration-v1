@@ -61,7 +61,7 @@ function formatDate(iso: string | null): string {
  * actions, and both live behind a confirm step.
  */
 function UserDrawer({ userId, onClose }: { userId: number; onClose: () => void }) {
-  const { user: me } = useAuth();
+  const { user: me, viewAs } = useAuth();
   const schools = useSchools();
   // Read from the same cache the list uses, so an action here updates the row.
   const users = useUsers({ limit: 100 });
@@ -80,6 +80,7 @@ function UserDrawer({ userId, onClose }: { userId: number; onClose: () => void }
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<"reject" | "disable" | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [viewingAs, setViewingAs] = useState(false);
 
   // Re-seed the form only when the account itself changes, not on every refetch.
   const recordKey = record
@@ -164,6 +165,20 @@ function UserDrawer({ userId, onClose }: { userId: number; onClose: () => void }
       next === "disabled" ? "Could not disable this account." : "Could not re-enable this account."
     );
     if (ok) onClose();
+  }
+
+  async function onViewAs() {
+    if (!record) return;
+    setError(null);
+    setViewingAs(true);
+    try {
+      await viewAs(record.id);
+      onClose();
+    } catch (err) {
+      setError(isApiError(err) ? err.message : "Could not view as this user.");
+    } finally {
+      setViewingAs(false);
+    }
   }
 
   return (
@@ -363,6 +378,16 @@ function UserDrawer({ userId, onClose }: { userId: number; onClose: () => void }
             <button className="wcpss-btn wcpss-btn--ghost" onClick={onClose}>
               Close
             </button>
+            {record.status === "active" && !isSelf && (
+              <button
+                className="wcpss-btn wcpss-btn--ghost"
+                disabled={busy || viewingAs}
+                onClick={() => void onViewAs()}
+                title="View the app as this user"
+              >
+                {viewingAs ? "Opening…" : "View As"}
+              </button>
+            )}
             {record.status === "pending_approval" && (
               <button
                 className="wcpss-btn"

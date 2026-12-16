@@ -69,17 +69,21 @@ function readCookie(req: Request, name: string): string | null {
   return null;
 }
 
-function issueSession(user: {
-  id: number;
-  email: string;
-  role: string;
-  school_id: number | null;
-}): string {
+function issueSession(
+  user: {
+    id: number;
+    email: string;
+    role: string;
+    school_id: number | null;
+  },
+  actAs?: { id: number; email: string; role: string; schoolId: number | null }
+): string {
   return signAccessToken({
     sub: String(user.id),
     role: user.role,
     schoolId: user.school_id,
-    email: user.email
+    email: user.email,
+    ...(actAs ? { actAs } : {})
   });
 }
 
@@ -329,13 +333,60 @@ authRouter.post("/logout", async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// POST /api/auth/view-as — an admin mints a token that acts as another user
+// ---------------------------------------------------------------------------
+authRouter.post("/view-as", requireAuth, async (req, res, next) => {
+  try {
+    const auth = req.auth!;
+    if (auth.role !== "ssa_admin") {
+      throw new HttpError(403, "FORBIDDEN", "Only an SSA administrator can view as another user.");
+    }
+    const body = req.body as { userId?: number };
+    const targetId = Number(body.userId);
+    if (!Number.isInteger(targetId) || targetId <= 0) {
+      throw new HttpError(422, "VALIDATION_FAILED", "Choose a user to view as.");
+    }
+    const admin = await findUserById(auth.userId);
+    if (!admin || admin.status !== "active") {
+      throw new HttpError(403, "ACCOUNT_INACTIVE", "This account is not active.");
+    }
+    const target = await findUserById(targetId);
+    if (!target) throw new HttpError(404, "NOT_FOUND", "User not found.");
+    if (target.status !== "active") {
+      throw new HttpError(409, "ACCOUNT_INACTIVE", "Only active accounts can be viewed as.");
+    }
+    const token = issueSession(admin, {
+      id: target.id,
+      email: target.email,
+      role: target.role,
+      schoolId: target.school_id
+    });
+    await audit(
+      {
+        actorUserId: admin.id,
+        actorLabel: admin.email,
+        action: "user.view_as_started",
+        entityType: "user",
+        entityId: target.id,
+        after: { email: target.email, role: target.role, schoolId: target.school_id },
+        ip: clientIp(req)
+      },
+      (err) => logger.error({ err }, "Audit write failed for view-as")
+    );
+    res.json({ accessToken: token, user: toPublicUser(target) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
 // GET /api/auth/me
 // ---------------------------------------------------------------------------
 authRouter.get("/me", requireAuth, async (req, res, next) => {
   try {
     const user = await findUserById(req.auth!.userId);
     if (!user) throw new HttpError(404, "NOT_FOUND", "Account not found.");
-    res.json({ user: toPublicUser(user) });
+    res.json({ user: toPublicUser(user), actingAs: req.auth!.actingAs });
   } catch (err) {
     next(err);
   }

@@ -5,7 +5,7 @@ import { pagination } from "../middleware/validate.js";
 
 export const auditRouter: Router = Router();
 
-auditRouter.use(requireAuth, requireRole("ssa_admin"));
+auditRouter.use(requireAuth, requireRole("ssa_admin", "ssa_staff"));
 
 auditRouter.get("/", async (req, res, next) => {
   try {

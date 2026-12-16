@@ -8,9 +8,9 @@ import { useAuth } from "./AuthContext.js";
 function ForbiddenPage() {
   const { logout } = useAuth();
   return (
-    <AuthLayout eyebrow="Access denied" headline="This area is for SSA administrators.">
+    <AuthLayout eyebrow="Access denied" headline="This area is for SSA staff.">
       <div>
-        <h1>Administrators only</h1>
+        <h1>SSA staff only</h1>
         <div className="lede" style={{ marginTop: 4 }}>
           Your account does not have access to this screen.
         </div>
@@ -34,6 +34,13 @@ function ForbiddenPage() {
 export function RequireAdmin() {
   const { isAdmin } = useAuth();
   if (!isAdmin) return <ForbiddenPage />;
+  return <Outlet />;
+}
+
+/** Renders children only for SSA staff (admin or staff); school staff are denied. */
+export function RequireSsa() {
+  const { isStaff } = useAuth();
+  if (!isStaff) return <ForbiddenPage />;
   return <Outlet />;
 }
 

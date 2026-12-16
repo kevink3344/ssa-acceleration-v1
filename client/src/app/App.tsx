@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import { AppRoot, AppShell, RequireAdmin, RequireAuth } from "./AppRoot.js";
+import { AppRoot, AppShell, RequireAuth, RequireSsa } from "./AppRoot.js";
 import { DashboardPage } from "../pages/DashboardPage.js";
 import { NotFoundPage } from "../pages/NotFoundPage.js";
 import { SignInPage } from "../pages/SignInPage.js";
@@ -35,7 +35,7 @@ export function App() {
             <Route path="submissions/new" element={<AddSubmissionPage />} />
             <Route path="reports" element={<ReportsPage />} />
             <Route path="notifications" element={<NotificationsPage />} />
-            <Route element={<RequireAdmin />}>
+            <Route element={<RequireSsa />}>
               <Route path="approvals" element={<ApprovalsPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="webhook-log" element={<WebhookLogPage />} />
