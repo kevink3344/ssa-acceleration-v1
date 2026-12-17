@@ -1778,4 +1778,14 @@ html:has(.drawer) {
   .wcpss-table--cards tbody td > .wcpss-pill {
     margin-left: auto;
   }
+
+  /* On mobile the detail drawer covers the full screen width. */
+  .drawer {
+    width: 100vw;
+    max-width: 100vw;
+    border-left: 0;
+  }
+  .drawer__resizer {
+    display: none;
+  }
 }
