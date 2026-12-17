@@ -4,7 +4,7 @@ import { useAuth } from "../app/AuthContext.js";
 
 function statusPill(tone: "ok" | "warn" | "bad", label: string) {
   const cls = tone === "ok" ? "wcpss-pill--filled" : tone === "warn" ? "wcpss-pill--vacant" : "wcpss-pill--vacant";
-  return <span className={`wcpss-pill ${cls}`}>{label}</span>;
+  return <span className={`wcpss-pill wcpss-tile-pill ${cls}`}>{label}</span>;
 }
 
 export function DashboardPage() {
