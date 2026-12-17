@@ -1712,6 +1712,10 @@ html:has(.drawer) {
     font-weight: 700;
     color: var(--wcpss-ink-strong);
   }
+  /* On mobile the header title is just "SSA" — no "Dashboard" line. */
+  .appbar__title {
+    display: none;
+  }
   .appbar {
     padding: 10px 14px;
     gap: 10px;
