@@ -609,7 +609,7 @@ function AddUserDrawer({ onClose }: { onClose: () => void }) {
  * row opens the account panel where the role and school are set on approval.
  */
 export function UsersSection() {
-  const [status, setStatus] = useState<StatusFilter>("pending_approval");
+  const [status, setStatus] = useState<StatusFilter>("");
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
