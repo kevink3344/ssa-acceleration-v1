@@ -9,6 +9,7 @@ import {
   Moon,
   PanelLeft,
   PieChart,
+  Pin,
   ScrollText,
   Settings,
   Sun,
@@ -38,6 +39,7 @@ const SSA_ROLES: Array<"ssa_admin" | "ssa_staff"> = ["ssa_admin", "ssa_staff"];
 const NAV: NavItem[] = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, enabled: true, adminOnly: true },
   { to: "/submissions", label: "Submissions", icon: Table2, enabled: true },
+  { to: "/pinned", label: "Pinned", icon: Pin, enabled: true },
   { to: "/reports", label: "Reports", icon: PieChart, enabled: true },
   { to: "/webhook-log", label: "Webhook Log", icon: Webhook, enabled: true, roles: SSA_ROLES },
   { to: "/approvals", label: "Approvals", icon: CheckCircle2, enabled: true, roles: SSA_ROLES },

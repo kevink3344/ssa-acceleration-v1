@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, RotateCw, X } from "lucide-react";
+import { Download, Pin, RotateCw, X } from "lucide-react";
 import type { Submission, SubmissionComment, SubmissionUpdate } from "../api/submissions.js";
 import {
   useAddComment,
+  usePinSubmission,
+  usePinnedSubmissions,
   useSubmission,
   useSubmissionChecks,
+  useUnpinSubmission,
   useUpdateSubmission,
   useVerifyStudentId
 } from "../api/submissions.js";
@@ -51,6 +54,9 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
   const checks = useSubmissionChecks(submissionId);
   const schools = useSchools();
   const windows = useWindows();
+  const pinned = usePinnedSubmissions();
+  const pin = usePinSubmission();
+  const unpin = useUnpinSubmission();
 
   const [form, setForm] = useState<FormState | null>(null);
   const [comment, setComment] = useState("");
@@ -62,6 +68,8 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
   const widthRef = useRef(width);
 
   const submission = detail.data?.submission ?? null;
+  const isPinned = Boolean(pinned.data?.pinned.some((p) => p.submissionId === submissionId));
+  const pinBusy = pin.isPending || unpin.isPending;
   const receivedAtDirty = Boolean(
     submission && form && toLocalInput(form.receivedAt) !== toLocalInput(submission.receivedAt)
   );
@@ -216,6 +224,19 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                   {submission.publicId}
                 </span>
               </>
+            )}
+            {submission && (
+              <button
+                type="button"
+                className={isPinned ? "pin-btn is-pinned" : "pin-btn"}
+                disabled={pinBusy}
+                onClick={() => (isPinned ? unpin.mutate(submission.id) : pin.mutate(submission.id))}
+                title={isPinned ? "Unpin this submission" : "Pin this submission"}
+                aria-label={isPinned ? "Unpin this submission" : "Pin this submission"}
+                aria-pressed={isPinned}
+              >
+                <Pin size={17} aria-hidden="true" />
+              </button>
             )}
             <button className="drawer__close" onClick={onClose} aria-label="Close detail panel" title="Close (Esc)">
               <X size={18} aria-hidden="true" />

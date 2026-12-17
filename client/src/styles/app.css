@@ -1443,6 +1443,39 @@ html:has(.drawer) {
 .drawer__close:hover {
   color: var(--wcpss-ink-strong);
 }
+/* Pin toggle in the drawer header (to the left of the close button). */
+.pin-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--wcpss-radius);
+  background: none;
+  color: var(--wcpss-muted);
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+.pin-btn:hover:not(:disabled) {
+  background: var(--wcpss-tint);
+  color: var(--wcpss-primary-strong);
+}
+.pin-btn.is-pinned {
+  color: #c62828;
+}
+.pin-btn.is-pinned svg {
+  fill: currentColor;
+}
+.pin-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.pin-btn + .drawer__close {
+  margin-left: 0;
+}
 
 .scrim {
   position: fixed;

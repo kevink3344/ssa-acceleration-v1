@@ -181,6 +181,48 @@ export function useSubmissionChecks(id: number | null) {
   });
 }
 
+export interface PinnedSubmission {
+  submissionId: number;
+  publicId: string | null;
+  pinnedAt: string;
+}
+
+export function usePinnedSubmissions() {
+  return useQuery({
+    queryKey: ["pinned-submissions"],
+    queryFn: ({ signal }) =>
+      apiRequest<{ pinned: PinnedSubmission[] }>("/api/pinned-submissions", {
+        signal,
+        token: getAccessToken()
+      })
+  });
+}
+
+export function usePinSubmission() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (submissionId: number) =>
+      apiRequest<{ pinned: PinnedSubmission }>(`/api/pinned-submissions/${submissionId}`, {
+        method: "POST",
+        body: {},
+        token: getAccessToken()
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["pinned-submissions"] })
+  });
+}
+
+export function useUnpinSubmission() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (submissionId: number) =>
+      apiRequest<void>(`/api/pinned-submissions/${submissionId}`, {
+        method: "DELETE",
+        token: getAccessToken()
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["pinned-submissions"] })
+  });
+}
+
 export function useAddComment(submissionId: number) {
   const qc = useQueryClient();
   return useMutation({

@@ -22,6 +22,7 @@ import { statsRouter } from "./routes/stats.js";
 import { webhooksRouter } from "./routes/student-id-webhooks.js";
 import { googleFormWebhooksRouter } from "./routes/google-form-webhooks.js";
 import { featureSchemasRouter, featureValuesRouter } from "./routes/feature-storage.js";
+import { pinnedSubmissionsRouter } from "./routes/pinned-submissions.js";
 import { submissionsRouter } from "./routes/submissions.js";
 import { usersRouter } from "./routes/users.js";
 import { webhookRouter } from "./routes/webhook.js";
@@ -83,6 +84,7 @@ export function createApp(): Express {
   app.use("/api/google-form-webhooks", googleFormWebhooksRouter);
   app.use("/api/feature-schemas", featureSchemasRouter);
   app.use("/api/feature-values", featureValuesRouter);
+  app.use("/api/pinned-submissions", pinnedSubmissionsRouter);
   app.use("/api/settings", settingsRouter);
   app.use("/api/appearance", appearanceRouter);
   app.use("/api/reports", reportsRouter);
