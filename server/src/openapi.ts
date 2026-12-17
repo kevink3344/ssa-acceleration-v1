@@ -468,6 +468,46 @@ export function buildOpenApiDocument() {
           }
         }
       },
+      "/api/submissions/share-recipients": {
+        get: {
+          tags: ["Submissions"],
+          summary: "Staff the caller may share a submission with",
+          description:
+            "School staff may share with active users at their own school plus SSA admins and SSA staff. SSA staff and admins may share with anyone active in the system.",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "q", in: "query", schema: { type: "string" }, description: "Search name or email" }],
+          responses: { "200": { description: "Allowed recipients" }, "401": { description: "Not signed in" } }
+        }
+      },
+      "/api/submissions/{id}/share": {
+        post: {
+          tags: ["Submissions"],
+          summary: "Share a submission with other staff as an in-app notification",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["recipientIds"],
+                  properties: {
+                    recipientIds: { type: "array", items: { type: "integer" }, minItems: 1, maxItems: 50 },
+                    note: { type: "string", maxLength: 500 }
+                  }
+                }
+              }
+            }
+          },
+          responses: {
+            "201": { description: "Shared; one notification per recipient" },
+            "403": { description: "A recipient is outside the caller's sharing scope" },
+            "404": { description: "Submission not found" },
+            "422": { description: "Validation failed" }
+          }
+        }
+      },
       "/api/submissions/summary": {
         get: {
           tags: ["Submissions"],

@@ -536,6 +536,19 @@ export function useMarkNotificationRead() {
   });
 }
 
+export function useMarkNotificationUnread() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiRequest<{ ok: boolean }>(`/api/notifications/${id}/unread`, {
+        method: "POST",
+        body: {},
+        token: getAccessToken()
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications"] })
+  });
+}
+
 export function useMarkAllNotificationsRead() {
   const qc = useQueryClient();
   return useMutation({

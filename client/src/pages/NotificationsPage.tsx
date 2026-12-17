@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Archive, ArchiveRestore, CheckCheck } from "lucide-react";
+import { Archive, ArchiveRestore, CheckCheck, Mail, MailOpen } from "lucide-react";
 import {
   useArchiveNotification,
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
+  useMarkNotificationUnread,
   useNotificationList,
   type NotificationFilter,
   type NotificationItem
 } from "../api/hooks.js";
+import { useSharedSubmissionPanel } from "../components/SharedSubmissionPanel.js";
 
 const TABS: Array<{ value: NotificationFilter; label: string }> = [
   { value: "all", label: "All" },
@@ -27,14 +29,22 @@ export function NotificationsPage() {
   const navigate = useNavigate();
   const list = useNotificationList(filter);
   const markRead = useMarkNotificationRead();
+  const markUnread = useMarkNotificationUnread();
   const markAll = useMarkAllNotificationsRead();
   const archive = useArchiveNotification();
+  const sharedPanel = useSharedSubmissionPanel();
 
   const items = list.data?.notifications ?? [];
   const unread = list.data?.unread ?? 0;
 
   function openItem(item: NotificationItem) {
     if (!item.readAt) markRead.mutate(item.id);
+    // A shared submission opens the right-side detail panel; the panel has a
+    // link to open the full submission. Everything else navigates as before.
+    if (item.type === "submission_shared" && item.submissionId !== null && sharedPanel) {
+      sharedPanel.open(item.submissionId);
+      return;
+    }
     if (item.linkPath) navigate(item.linkPath);
   }
 
@@ -129,6 +139,7 @@ export function NotificationsPage() {
                   )}
                 </td>
                 <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                  <div className="notif-actions">
                   {!item.readAt && !item.archivedAt && (
                     <button
                       type="button"
@@ -137,7 +148,18 @@ export function NotificationsPage() {
                       disabled={markRead.isPending}
                       title="Mark as read"
                     >
-                      Mark read
+                      <MailOpen size={13} aria-hidden="true" /> Mark read
+                    </button>
+                  )}
+                  {item.readAt && !item.archivedAt && (
+                    <button
+                      type="button"
+                      className="wcpss-btn wcpss-btn--ghost wcpss-btn--sm"
+                      onClick={() => markUnread.mutate(item.id)}
+                      disabled={markUnread.isPending}
+                      title="Mark as unread"
+                    >
+                      <Mail size={13} aria-hidden="true" /> Mark unread
                     </button>
                   )}
                   {item.archivedAt ? (
@@ -161,6 +183,7 @@ export function NotificationsPage() {
                       <Archive size={13} aria-hidden="true" /> Archive
                     </button>
                   )}
+                  </div>
                 </td>
               </tr>
             ))}

@@ -944,8 +944,47 @@ html:has(.drawer) {
   color: inherit;
   font: inherit;
 }
-.notif__item:last-child {
+.notif__row {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--wcpss-line);
+}
+.notif__row:last-child {
   border-bottom: none;
+}
+.notif__row .notif__item {
+  border-bottom: none;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.notif-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.notif__unread {
+  flex: 0 0 auto;
+  align-self: center;
+  margin-right: 8px;
+  padding: 3px 8px;
+  border: 1px solid var(--wcpss-line);
+  border-radius: var(--wcpss-radius);
+  background: transparent;
+  color: var(--wcpss-primary-text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.notif__unread:hover:not(:disabled) {
+  background: var(--wcpss-tint);
+  border-color: var(--wcpss-primary);
+}
+.notif__unread:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 .notif__item:hover {
   background: var(--wcpss-tint);
@@ -1532,6 +1571,163 @@ html:has(.drawer) {
 }
 .pin-btn + .drawer__close {
   margin-left: 0;
+}
+/* Share sits immediately left of Pin; only the first of the pair pushes right. */
+.share-btn {
+  margin-left: auto;
+}
+.share-btn + .pin-btn {
+  margin-left: 0;
+}
+
+/* Right-side panel for a "submission shared with you" notification. */
+.shared-panel {
+  --drawer-width: 460px;
+}
+.shared-panel__open {
+  justify-self: start;
+}
+
+/* ---- Share modal -------------------------------------------------------- */
+.share-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(560px, 92vw);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--wcpss-surface);
+  border: 1px solid var(--wcpss-line-soft);
+  border-radius: var(--wcpss-radius);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+  z-index: 60;
+}
+.share-modal__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--wcpss-line-soft);
+}
+.share-modal__title {
+  font-size: 17px;
+  margin: 0 0 2px;
+}
+.share-modal__body {
+  padding: 16px 20px;
+  overflow-y: auto;
+  display: grid;
+  gap: 14px;
+}
+.share-modal__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--wcpss-line-soft);
+  background: var(--wcpss-surface);
+}
+.share-preview {
+  border: 1px dashed var(--wcpss-line);
+  border-radius: var(--wcpss-radius);
+  padding: 12px 14px;
+  background: var(--wcpss-tint);
+  display: grid;
+  gap: 4px;
+}
+.share-preview__label {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--wcpss-muted);
+  font-weight: 700;
+}
+.share-preview__title {
+  font-weight: 700;
+  color: var(--wcpss-ink-strong);
+}
+.share-preview__body {
+  font-size: 12.5px;
+  color: var(--wcpss-ink);
+  word-break: break-word;
+}
+.share-preview__link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.share-preview__link a {
+  color: var(--wcpss-primary-text);
+  text-decoration: underline;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+}
+.share-field {
+  display: grid;
+  gap: 6px;
+}
+.share-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--wcpss-line);
+  border-radius: var(--wcpss-radius);
+  background: var(--wcpss-surface);
+}
+.share-search .wcpss-input {
+  border: 0;
+  padding-left: 0;
+  background: transparent;
+  flex: 1 1 auto;
+}
+.share-recipients {
+  max-height: 200px;
+  overflow-y: auto;
+  border: 1px solid var(--wcpss-line-soft);
+  border-radius: var(--wcpss-radius);
+  display: grid;
+}
+.share-recipient {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  align-items: center;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--wcpss-line-soft);
+  cursor: pointer;
+}
+.share-recipient:last-child {
+  border-bottom: 0;
+}
+.share-recipient:hover {
+  background: var(--wcpss-tint);
+}
+.share-recipient.is-selected {
+  background: var(--wcpss-tint);
+}
+.share-recipient input {
+  grid-row: span 2;
+}
+.share-recipient__name {
+  font-weight: 600;
+  color: var(--wcpss-ink-strong);
+}
+.share-recipient__meta {
+  font-size: 11.5px;
+  color: var(--wcpss-muted);
+}
+.share-count {
+  font-size: 11px;
+  color: var(--wcpss-muted);
+  text-align: right;
 }
 
 .scrim {

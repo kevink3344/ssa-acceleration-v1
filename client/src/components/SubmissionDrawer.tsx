@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Pin, RotateCw, X } from "lucide-react";
+import { Forward, Pin, RotateCw, X } from "lucide-react";
 import type { Submission, SubmissionComment, SubmissionUpdate } from "../api/submissions.js";
 import {
   useAddComment,
@@ -15,6 +15,7 @@ import { useSchools, useWindows } from "../api/hooks.js";
 import { useAuth, isApiError } from "../app/AuthContext.js";
 import { FormAlert } from "./AuthLayout.js";
 import { VerifiedBadge, formatDateTime } from "./SubmissionBadges.js";
+import { ShareSubmissionModal } from "./ShareSubmissionModal.js";
 
 interface Props {
   submissionId: number;
@@ -64,6 +65,7 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
   const [tab, setTab] = useState<"general" | "details" | "activity">("general");
   const [width, setWidth] = useState(readDrawerWidth);
   const [resizing, setResizing] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const resizingRef = useRef(false);
   const widthRef = useRef(width);
 
@@ -244,6 +246,17 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                   {submission.publicId}
                 </span>
               </>
+            )}
+            {submission && (
+              <button
+                type="button"
+                className="pin-btn share-btn"
+                onClick={() => setSharing(true)}
+                title="Share this submission"
+                aria-label="Share this submission"
+              >
+                <Forward size={17} aria-hidden="true" />
+              </button>
             )}
             {submission && (
               <button
@@ -748,6 +761,13 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
           </button>
         </div>
       </aside>
+      {sharing && submission && (
+        <ShareSubmissionModal
+          submission={submission}
+          onClose={() => setSharing(false)}
+          onShared={(message) => onSaved(message)}
+        />
+      )}
       {user && <span className="wcpss-sr-only">Signed in as {user.email}</span>}
     </>
   );

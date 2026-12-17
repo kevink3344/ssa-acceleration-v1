@@ -22,6 +22,7 @@ import { useWindows } from "../api/hooks.js";
 import { usePinnedSubmissions } from "../api/submissions.js";
 import { useAuth } from "./AuthContext.js";
 import { NotificationBell } from "../components/NotificationBell.js";
+import { SharedSubmissionPanelProvider } from "../components/SharedSubmissionPanel.js";
 import { PlatformBadge } from "../components/PlatformBadge.js";
 import { applyTheme, readTheme, saveTheme, type Theme } from "./theme.js";
 
@@ -124,12 +125,13 @@ export function AppShell() {
     health.data?.database === "up" ? "is-ok" : health.data?.database === "not_configured" ? "is-warn" : "";
 
   return (
-    <div
-      className={
-        (collapsed ? "app is-collapsed" : "app") + (mobileOpen ? " is-mobile-open" : "")
-      }
-    >
-      {mobileOpen && <div className="scrim side-scrim" onClick={() => setMobileOpen(false)} />}
+    <SharedSubmissionPanelProvider>
+      <div
+        className={
+          (collapsed ? "app is-collapsed" : "app") + (mobileOpen ? " is-mobile-open" : "")
+        }
+      >
+        {mobileOpen && <div className="scrim side-scrim" onClick={() => setMobileOpen(false)} />}
       <aside className="side" id="app-side">
         <div className="side__brand">
           <img src="/wcpss_logo.svg" alt="Wake County Public Schools" />
@@ -266,6 +268,7 @@ export function AppShell() {
           <Outlet />
         </main>
       </div>
-    </div>
+      </div>
+    </SharedSubmissionPanelProvider>
   );
 }

@@ -7,6 +7,7 @@ import {
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
+  markNotificationUnread,
   type NotificationFilter,
   type NotificationRow
 } from "../services/notifications.js";
@@ -61,6 +62,17 @@ notificationsRouter.post("/:id/archive", async (req, res, next) => {
 notificationsRouter.post("/:id/read", async (req, res, next) => {
   try {
     const ok = await markNotificationRead(req.auth!.userId, parseIdParam(req));
+    if (!ok) throw new HttpError(404, "NOT_FOUND", "Notification not found.");
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/notifications/:id/unread — mark a notification unread again
+notificationsRouter.post("/:id/unread", async (req, res, next) => {
+  try {
+    const ok = await markNotificationUnread(req.auth!.userId, parseIdParam(req));
     if (!ok) throw new HttpError(404, "NOT_FOUND", "Notification not found.");
     res.json({ ok: true });
   } catch (err) {

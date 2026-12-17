@@ -8,12 +8,13 @@ import { HttpError } from "../middleware/errors.js";
 import { pagination, parseIdParam, validateBody } from "../middleware/validate.js";
 import { createSubmission } from "../services/intake.js";
 import { notifyStudentIdResult, recordChecks, validateInBackground, validateStudentId } from "../services/student-id.js";
-import { notifySchoolStaff } from "../services/notifications.js";
+import { insertForUsers, notifySchoolStaff } from "../services/notifications.js";
 import { recordActivityEvent, recordEditedLabel, studentIdCheckLabel } from "../services/activity.js";
 import {
   commentSchema,
   manualSubmissionSchema,
   schoolStaffUpdateSchema,
+  shareSubmissionSchema,
   ssaStaffUpdateSchema,
   type ManualSubmission
 } from "../services/submission-schemas.js";
@@ -22,6 +23,7 @@ import { findDuplicate } from "../services/duplicates.js";
 import { deriveEditEffects } from "../services/submission-edit.js";
 import { canAccessSchool } from "../services/submission-scope.js";
 import { flagReasonChanged, isMissingColumnError } from "../services/submission-review.js";
+import { canShareWith, shareNotificationBody, submissionLinkPath } from "../services/submission-share.js";
 import { PdfBuilder, truncate } from "../services/pdf.js";
 
 export const submissionsRouter: Router = Router();
@@ -663,6 +665,131 @@ submissionsRouter.get("/years", async (req, res, next) => {
       params
     );
     res.json({ years: rows.recordset.map((r) => r.school_year) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/submissions/share-recipients — who the caller may share with
+// ---------------------------------------------------------------------------
+interface ShareRecipientRow {
+  id: number;
+  email: string;
+  first_name: string;
+  last_name: string;
+  role: "ssa_admin" | "ssa_staff" | "school_staff";
+  school_id: number | null;
+  school_name: string | null;
+}
+
+submissionsRouter.get("/share-recipients", async (req, res, next) => {
+  try {
+    const auth = req.auth!;
+    const params: Record<string, string | number> = { callerId: auth.userId };
+    const where: string[] = ["u.status = 'active'", "u.id <> @callerId"];
+    if (auth.role === "school_staff") {
+      // Own school's staff, plus SSA admins and SSA staff.
+      where.push("(u.school_id = @scopeSchool OR u.role IN ('ssa_admin', 'ssa_staff'))");
+      params["scopeSchool"] = auth.schoolId ?? -1;
+    }
+    if (typeof req.query["q"] === "string" && req.query["q"].trim()) {
+      where.push("(u.email LIKE @q OR u.first_name LIKE @q OR u.last_name LIKE @q)");
+      params["q"] = `%${req.query["q"].trim()}%`;
+    }
+    const rows = await query<ShareRecipientRow>(
+      `SELECT u.id, u.email, u.first_name, u.last_name, u.role, u.school_id, s.name AS school_name
+       FROM dbo.users u
+       LEFT JOIN dbo.schools s ON s.id = u.school_id
+       WHERE ${where.join(" AND ")}
+       ORDER BY u.last_name ASC, u.first_name ASC`,
+      params
+    );
+    const users = rows.recordset
+      .filter((u) =>
+        canShareWith(
+          { userId: auth.userId, role: auth.role, schoolId: auth.schoolId },
+          { id: u.id, role: u.role, schoolId: u.school_id, status: "active" }
+        )
+      )
+      .map((u) => ({
+        id: u.id,
+        email: u.email,
+        firstName: u.first_name,
+        lastName: u.last_name,
+        role: u.role,
+        schoolId: u.school_id,
+        schoolName: u.school_name
+      }));
+    res.json({ users });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// POST /api/submissions/:id/share — send the record to other staff as an
+// in-app notification
+// ---------------------------------------------------------------------------
+submissionsRouter.post("/:id/share", validateBody(shareSubmissionSchema), async (req, res, next) => {
+  try {
+    const auth = req.auth!;
+    const body = req.body as { recipientIds: number[]; note?: string };
+    const submission = await loadSubmission(parseIdParam(req));
+    assertScope(submission, req);
+
+    const targets = await query<{
+      id: number;
+      role: "ssa_admin" | "ssa_staff" | "school_staff";
+      school_id: number | null;
+      status: string;
+    }>(
+      `SELECT id, role, school_id, status FROM dbo.users WHERE id IN (${body.recipientIds
+        .map((_, i) => `@r${i}`)
+        .join(", ")})`,
+      Object.fromEntries(body.recipientIds.map((id, i) => [`r${i}`, id]))
+    );
+    const found = new Map(targets.recordset.map((t) => [t.id, t]));
+    const caller = { userId: auth.userId, role: auth.role, schoolId: auth.schoolId };
+    for (const id of body.recipientIds) {
+      const target = found.get(id);
+      if (!target) throw new HttpError(422, "UNKNOWN_RECIPIENT", "One of the recipients no longer exists.");
+      if (
+        !canShareWith(caller, {
+          id: target.id,
+          role: target.role,
+          schoolId: target.school_id,
+          status: target.status
+        })
+      ) {
+        throw new HttpError(403, "OUT_OF_SCOPE", "You can only share with staff at your school and SSA admins.");
+      }
+    }
+
+    const sharerName = `${auth.firstName} ${auth.lastName}`.trim();
+    await insertForUsers(body.recipientIds, {
+      type: "submission_shared",
+      title: "Submission shared with you",
+      body: shareNotificationBody(sharerName, body.note),
+      linkPath: submissionLinkPath(submission.id),
+      submissionId: submission.id,
+      createdByUserId: auth.userId
+    });
+
+    await audit(
+      {
+        actorUserId: auth.userId,
+        actorLabel: auth.email,
+        action: "submission.shared",
+        entityType: "submission",
+        entityId: submission.id,
+        after: { publicId: submission.public_id, recipientIds: body.recipientIds, note: body.note ?? null },
+        ip: clientIp(req)
+      },
+      (err) => logger.error({ err }, "Audit write failed for submission share")
+    );
+
+    res.status(201).json({ shared: body.recipientIds.length });
   } catch (err) {
     next(err);
   }

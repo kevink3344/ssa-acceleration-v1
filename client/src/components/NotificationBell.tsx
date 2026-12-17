@@ -4,9 +4,11 @@ import { Bell } from "lucide-react";
 import {
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
+  useMarkNotificationUnread,
   useNotifications,
   type NotificationItem
 } from "../api/hooks.js";
+import { useSharedSubmissionPanel } from "./SharedSubmissionPanel.js";
 
 function relativeTime(iso: string): string {
   const then = new Date(iso).getTime();
@@ -28,7 +30,9 @@ export function NotificationBell() {
   const navigate = useNavigate();
   const notifications = useNotifications();
   const markRead = useMarkNotificationRead();
+  const markUnread = useMarkNotificationUnread();
   const markAll = useMarkAllNotificationsRead();
+  const sharedPanel = useSharedSubmissionPanel();
 
   const unread = notifications.data?.unread ?? 0;
   const items = notifications.data?.notifications ?? [];
@@ -52,6 +56,12 @@ export function NotificationBell() {
   function openItem(item: NotificationItem) {
     if (!item.readAt) markRead.mutate(item.id);
     setOpen(false);
+    // A shared submission opens the right-side detail panel; the panel has a
+    // link to open the full submission. Everything else navigates as before.
+    if (item.type === "submission_shared" && item.submissionId !== null && sharedPanel) {
+      sharedPanel.open(item.submissionId);
+      return;
+    }
     if (item.linkPath) navigate(item.linkPath);
   }
 
@@ -91,19 +101,32 @@ export function NotificationBell() {
               <div className="notif__empty">You're all caught up.</div>
             )}
             {items.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={item.readAt ? "notif__item" : "notif__item is-unread"}
-                onClick={() => openItem(item)}
-              >
-                <span className="notif__dot" aria-hidden="true" />
-                <span className="notif__body">
-                  <span className="notif__item-title">{item.title}</span>
-                  {item.body && <span className="notif__item-text">{item.body}</span>}
-                  <span className="notif__time">{relativeTime(item.createdAt)}</span>
-                </span>
-              </button>
+              <div key={item.id} className={item.readAt ? "notif__row" : "notif__row is-unread"}>
+                <button
+                  type="button"
+                  className={item.readAt ? "notif__item" : "notif__item is-unread"}
+                  onClick={() => openItem(item)}
+                >
+                  <span className="notif__dot" aria-hidden="true" />
+                  <span className="notif__body">
+                    <span className="notif__item-title">{item.title}</span>
+                    {item.body && <span className="notif__item-text">{item.body}</span>}
+                    <span className="notif__time">{relativeTime(item.createdAt)}</span>
+                  </span>
+                </button>
+                {item.readAt && (
+                  <button
+                    type="button"
+                    className="notif__unread"
+                    onClick={() => markUnread.mutate(item.id)}
+                    disabled={markUnread.isPending}
+                    title="Mark as unread"
+                    aria-label="Mark as unread"
+                  >
+                    Mark unread
+                  </button>
+                )}
+              </div>
             ))}
           </div>
           <div className="notif__foot">

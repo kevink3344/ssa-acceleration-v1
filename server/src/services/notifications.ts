@@ -7,7 +7,8 @@ export type NotificationType =
   | "student_id_error"
   | "school_match_review"
   | "approval_pending"
-  | "submission_reviewed";
+  | "submission_reviewed"
+  | "submission_shared";
 
 export interface NotificationInput {
   type: NotificationType;
@@ -15,6 +16,8 @@ export interface NotificationInput {
   body?: string | null;
   linkPath?: string | null;
   submissionId?: number | null;
+  /** Who triggered it (NULL for system-generated notifications). */
+  createdByUserId?: number | null;
 }
 
 interface RecipientRow {
@@ -38,25 +41,50 @@ async function recipientsForRoles(roles: string[], schoolId?: number | null): Pr
   return result.recordset.map((r) => r.id);
 }
 
-/** Inserts one row per recipient. Never throws — a notification must not fail the action. */
-async function insertForUsers(userIds: number[], input: NotificationInput): Promise<void> {
+/** SQL Server error number for "Invalid column name" (hand-applied migration). */
+function isMissingColumn(err: unknown): boolean {
+  return (err as { number?: number } | null)?.number === 207;
+}
+
+/**
+ * Inserts one row per recipient. Never throws — a notification must not fail
+ * the action. `created_by_user_id` comes from a hand-applied migration: if the
+ * column is missing the row is written without it.
+ */
+export async function insertForUsers(userIds: number[], input: NotificationInput): Promise<void> {
   const unique = Array.from(new Set(userIds));
   if (unique.length === 0) return;
   for (const userId of unique) {
-    await query(
-      `
-      INSERT INTO dbo.notifications (user_id, type, title, body, link_path, submission_id)
-      VALUES (@userId, @type, @title, @body, @linkPath, @submissionId)
-      `,
-      {
-        userId,
-        type: input.type,
-        title: input.title.slice(0, 200),
-        body: input.body ? input.body.slice(0, 500) : null,
-        linkPath: input.linkPath ?? null,
-        submissionId: input.submissionId ?? null
+    const params = {
+      userId,
+      type: input.type,
+      title: input.title.slice(0, 200),
+      body: input.body ? input.body.slice(0, 500) : null,
+      linkPath: input.linkPath ?? null,
+      submissionId: input.submissionId ?? null,
+      createdByUserId: input.createdByUserId ?? null
+    };
+    try {
+      await query(
+        `
+        INSERT INTO dbo.notifications (user_id, type, title, body, link_path, submission_id, created_by_user_id)
+        VALUES (@userId, @type, @title, @body, @linkPath, @submissionId, @createdByUserId)
+        `,
+        params
+      );
+    } catch (err) {
+      if (!isMissingColumn(err)) {
+        logger.error({ err, userId, type: input.type }, "Could not insert notification");
+        continue;
       }
-    ).catch((err) => logger.error({ err, userId, type: input.type }, "Could not insert notification"));
+      await query(
+        `
+        INSERT INTO dbo.notifications (user_id, type, title, body, link_path, submission_id)
+        VALUES (@userId, @type, @title, @body, @linkPath, @submissionId)
+        `,
+        params
+      ).catch((err2) => logger.error({ err: err2, userId, type: input.type }, "Could not insert notification"));
+    }
   }
 }
 
@@ -150,6 +178,16 @@ export async function archiveNotification(userId: number, id: number, archived: 
 export async function markNotificationRead(userId: number, id: number): Promise<boolean> {
   const result = await query<{ id: number }>(
     `UPDATE dbo.notifications SET read_at = COALESCE(read_at, SYSUTCDATETIME())
+     OUTPUT INSERTED.id WHERE id = @id AND user_id = @userId`,
+    { id, userId }
+  );
+  return result.recordset.length > 0;
+}
+
+/** Marks a notification unread again (clears read_at). */
+export async function markNotificationUnread(userId: number, id: number): Promise<boolean> {
+  const result = await query<{ id: number }>(
+    `UPDATE dbo.notifications SET read_at = NULL
      OUTPUT INSERTED.id WHERE id = @id AND user_id = @userId`,
     { id, userId }
   );

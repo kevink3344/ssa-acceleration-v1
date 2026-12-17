@@ -48,6 +48,40 @@ export interface Submission {
   updatedAt: string;
 }
 
+export interface ShareRecipient {
+  id: number;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: "ssa_admin" | "ssa_staff" | "school_staff";
+  schoolId: number | null;
+  schoolName: string | null;
+}
+
+/** Staff the caller is allowed to share a submission with. */
+export function useShareRecipients(enabled = true) {
+  return useQuery({
+    queryKey: ["submissions", "share-recipients"],
+    queryFn: ({ signal }) =>
+      apiRequest<{ users: ShareRecipient[] }>("/api/submissions/share-recipients", {
+        signal,
+        token: getAccessToken()
+      }),
+    enabled
+  });
+}
+
+export function useShareSubmission() {
+  return useMutation({
+    mutationFn: ({ id, recipientIds, note }: { id: number; recipientIds: number[]; note?: string }) =>
+      apiRequest<{ shared: number }>(`/api/submissions/${id}/share`, {
+        method: "POST",
+        body: { recipientIds, note: note?.trim() || undefined },
+        token: getAccessToken()
+      })
+  });
+}
+
 export interface SubmissionComment {
   id: number;
   userId: number | null;

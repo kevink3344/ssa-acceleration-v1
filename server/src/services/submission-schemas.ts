@@ -160,3 +160,14 @@ export const ssaStaffUpdateSchema = z
   );
 
 export const commentSchema = z.object({ body: z.string().trim().min(1, "Write a comment").max(2000) });
+
+export const shareSubmissionSchema = z.object({
+  recipientIds: z
+    .array(z.coerce.number().int().positive())
+    .min(1, "Choose at least one recipient")
+    .max(50, "Too many recipients")
+    .transform((ids) => Array.from(new Set(ids))),
+  note: z.string().trim().max(500, "Keep the note under 500 characters").optional()
+});
+
+export type ShareSubmissionInput = z.infer<typeof shareSubmissionSchema>;
