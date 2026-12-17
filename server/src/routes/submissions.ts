@@ -21,6 +21,7 @@ import { calendarGroup, windowForYear } from "../services/windows.js";
 import { findDuplicate } from "../services/duplicates.js";
 import { deriveEditEffects } from "../services/submission-edit.js";
 import { canAccessSchool } from "../services/submission-scope.js";
+import { flagReasonChanged, isMissingColumnError } from "../services/submission-review.js";
 import { PdfBuilder, truncate } from "../services/pdf.js";
 
 export const submissionsRouter: Router = Router();
@@ -64,13 +65,28 @@ interface SubmissionRow {
   ssa_folder: string | null;
   current_placement: string | null;
   additional_information: string | null;
+  reviewed_at: Date | null;
+  reviewed_by_user_id: number | null;
+  reviewed_by_name: string | null;
   row_version: Buffer;
   created_at: Date;
   updated_at: Date;
 }
 
 const SELECT_SUBMISSION = `
-  SELECT s.*, sc.name AS school_name
+  SELECT s.*, sc.name AS school_name,
+         CASE WHEN u.id IS NULL THEN NULL ELSE u.first_name + ' ' + u.last_name END AS reviewed_by_name
+  FROM dbo.submissions s
+  LEFT JOIN dbo.schools sc ON sc.id = s.school_id
+  LEFT JOIN dbo.users u ON u.id = s.reviewed_by_user_id
+`;
+
+/** Column list used when the reviewed_at migration has not been applied yet. */
+const SELECT_SUBMISSION_WITHOUT_REVIEW = `
+  SELECT s.*, sc.name AS school_name,
+         CAST(NULL AS DATETIME2(3)) AS reviewed_at,
+         CAST(NULL AS INT) AS reviewed_by_user_id,
+         CAST(NULL AS NVARCHAR(200)) AS reviewed_by_name
   FROM dbo.submissions s
   LEFT JOIN dbo.schools sc ON sc.id = s.school_id
 `;
@@ -113,6 +129,9 @@ function toApi(row: SubmissionRow) {
     ssaFolder: row.ssa_folder,
     currentPlacement: row.current_placement,
     additionalInformation: row.additional_information,
+    reviewedAt: row.reviewed_at?.toISOString() ?? null,
+    reviewedByUserId: row.reviewed_by_user_id ?? null,
+    reviewedByName: row.reviewed_by_name ?? null,
     rowVersion: row.row_version.toString("base64"),
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString()
@@ -122,7 +141,18 @@ function toApi(row: SubmissionRow) {
 export type SubmissionApi = ReturnType<typeof toApi>;
 
 async function loadSubmission(id: number): Promise<SubmissionRow> {
-  const result = await query<SubmissionRow>(`${SELECT_SUBMISSION} WHERE s.id = @id AND s.deleted_at IS NULL`, { id });
+  let result;
+  try {
+    result = await query<SubmissionRow>(`${SELECT_SUBMISSION} WHERE s.id = @id AND s.deleted_at IS NULL`, { id });
+  } catch (err) {
+    // reviewed_at is added by a hand-applied migration: read it as NULL until
+    // the column exists so the detail view keeps working.
+    if (!isMissingColumnError(err)) throw err;
+    result = await query<SubmissionRow>(
+      `${SELECT_SUBMISSION_WITHOUT_REVIEW} WHERE s.id = @id AND s.deleted_at IS NULL`,
+      { id }
+    );
+  }
   const row = result.recordset[0];
   if (!row) throw new HttpError(404, "NOT_FOUND", "Submission not found.");
   return row;
@@ -182,6 +212,13 @@ submissionsRouter.get("/", async (req, res, next) => {
     if (req.query["flagged"] === "true") {
       where.push("(s.window_status = 'outside' OR s.is_duplicate = 1 OR s.school_id IS NULL)");
     }
+    // The Needs Review tile: flagged and not yet acknowledged. Matches the
+    // summary count, which excludes reviewed rows.
+    if (req.query["flagged"] === "needs-review") {
+      where.push("((s.window_status = 'outside' OR s.school_id IS NULL) AND s.reviewed_at IS NULL)");
+    }
+    if (req.query["reviewed"] === "true") where.push("s.reviewed_at IS NOT NULL");
+    if (req.query["reviewed"] === "false") where.push("s.reviewed_at IS NULL");
     if (req.query["duplicates"] === "true") where.push("s.is_duplicate = 1");
     if (req.query["qualified"] === "yes") where.push("s.qualified = 'yes'");
     if (req.query["qualified"] === "no") where.push("s.qualified = 'no'");
@@ -202,19 +239,32 @@ submissionsRouter.get("/", async (req, res, next) => {
           : "s.received_at";
     const direction = req.query["dir"] === "asc" ? "ASC" : "DESC";
 
-    const total = await query<{ n: number }>(
-      `SELECT COUNT(*) AS n FROM dbo.submissions s LEFT JOIN dbo.schools sc ON sc.id = s.school_id WHERE ${clause}`,
-      params
-    );
-    const rows = await query<SubmissionRow>(
-      `${SELECT_SUBMISSION} WHERE ${clause} ORDER BY ${sortColumn} ${direction}, s.id DESC
-       OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`,
-      { ...params, offset, limit }
-    );
+    const pageRows = async (whereClause: string, selectClause: string) => {
+      const total = await query<{ n: number }>(
+        `SELECT COUNT(*) AS n FROM dbo.submissions s LEFT JOIN dbo.schools sc ON sc.id = s.school_id WHERE ${whereClause}`,
+        params
+      );
+      const rows = await query<SubmissionRow>(
+        `${selectClause} WHERE ${whereClause} ORDER BY ${sortColumn} ${direction}, s.id DESC
+         OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`,
+        { ...params, offset, limit }
+      );
+      return { total: total.recordset[0]?.n ?? 0, rows: rows.recordset };
+    };
+
+    let result: { total: number; rows: SubmissionRow[] };
+    try {
+      result = await pageRows(clause, SELECT_SUBMISSION);
+    } catch (err) {
+      // reviewed_at is added by a hand-applied migration: degrade gracefully
+      // when it is missing by treating every row as not reviewed.
+      if (!isMissingColumnError(err)) throw err;
+      result = await pageRows(clause.replace(/s\.reviewed_at/g, "NULL"), SELECT_SUBMISSION_WITHOUT_REVIEW);
+    }
 
     res.json({
-      submissions: rows.recordset.map(toApi),
-      total: total.recordset[0]?.n ?? 0,
+      submissions: result.rows.map(toApi),
+      total: result.total,
       page: Math.floor(offset / limit) + 1,
       limit
     });
@@ -226,6 +276,51 @@ submissionsRouter.get("/", async (req, res, next) => {
 // ---------------------------------------------------------------------------
 // GET /api/submissions/summary — tiles for the grid header
 // ---------------------------------------------------------------------------
+interface SummaryCounts {
+  total: number;
+  qualified: number;
+  awaiting: number;
+  flagged: number;
+  reviewed: number;
+  duplicates: number;
+}
+
+/**
+ * Tile counts. `flagged` is the "Needs Review" count: flagged and not yet
+ * reviewed. `reviewed` is the acknowledged subset (flagged and reviewed).
+ *
+ * The reviewed_at column is added by a hand-applied migration, so if it is
+ * missing the query falls back to treating every row as not reviewed.
+ */
+async function summaryCounts(
+  clause: string,
+  params: Record<string, string | number>
+): Promise<{ recordset: Array<SummaryCounts> }> {
+  const text = (reviewedColumn: boolean) => `
+      SELECT COUNT(*) AS total,
+             SUM(CASE WHEN qualified = 'yes' THEN 1 ELSE 0 END) AS qualified,
+             SUM(CASE WHEN qualified IS NULL THEN 1 ELSE 0 END) AS awaiting,
+             SUM(CASE WHEN ${
+               reviewedColumn
+                 ? "(window_status = 'outside' OR school_id IS NULL) AND reviewed_at IS NULL"
+                 : "window_status = 'outside' OR school_id IS NULL"
+             } THEN 1 ELSE 0 END) AS flagged,
+             ${
+               reviewedColumn
+                 ? "SUM(CASE WHEN (window_status = 'outside' OR school_id IS NULL) AND reviewed_at IS NOT NULL THEN 1 ELSE 0 END)"
+                 : "0"
+             } AS reviewed,
+             SUM(CASE WHEN is_duplicate = 1 THEN 1 ELSE 0 END) AS duplicates
+      FROM dbo.submissions WHERE ${clause}
+      `;
+  try {
+    return await query<SummaryCounts>(text(true), params);
+  } catch (err) {
+    if (!isMissingColumnError(err)) throw err;
+    return query<SummaryCounts>(text(false), params);
+  }
+}
+
 submissionsRouter.get("/summary", async (req, res, next) => {
   try {
     const auth = req.auth!;
@@ -241,29 +336,14 @@ submissionsRouter.get("/summary", async (req, res, next) => {
       params["schoolYear"] = schoolYear;
     }
     const clause = where.join(" AND ");
-    const result = await query<{
-      total: number;
-      qualified: number;
-      awaiting: number;
-      flagged: number;
-      duplicates: number;
-    }>(
-      `
-      SELECT COUNT(*) AS total,
-             SUM(CASE WHEN qualified = 'yes' THEN 1 ELSE 0 END) AS qualified,
-             SUM(CASE WHEN qualified IS NULL THEN 1 ELSE 0 END) AS awaiting,
-             SUM(CASE WHEN window_status = 'outside' OR school_id IS NULL THEN 1 ELSE 0 END) AS flagged,
-             SUM(CASE WHEN is_duplicate = 1 THEN 1 ELSE 0 END) AS duplicates
-      FROM dbo.submissions WHERE ${clause}
-      `,
-      params
-    );
+    const result = await summaryCounts(clause, params);
     const row = result.recordset[0];
     res.json({
       total: row?.total ?? 0,
       qualified: row?.qualified ?? 0,
       awaiting: row?.awaiting ?? 0,
       flagged: row?.flagged ?? 0,
+      reviewed: row?.reviewed ?? 0,
       duplicates: row?.duplicates ?? 0
     });
   } catch (err) {
@@ -323,6 +403,11 @@ function exportWhere(req: Request): { clause: string; params: Record<string, str
   if (req.query["flagged"] === "true") {
     where.push("(s.window_status = 'outside' OR s.is_duplicate = 1 OR s.school_id IS NULL)");
   }
+  if (req.query["flagged"] === "needs-review") {
+    where.push("((s.window_status = 'outside' OR s.school_id IS NULL) AND s.reviewed_at IS NULL)");
+  }
+  if (req.query["reviewed"] === "true") where.push("s.reviewed_at IS NOT NULL");
+  if (req.query["reviewed"] === "false") where.push("s.reviewed_at IS NULL");
   if (req.query["duplicates"] === "true") where.push("s.is_duplicate = 1");
   if (typeof req.query["q"] === "string" && req.query["q"].trim()) {
     where.push(
@@ -745,6 +830,12 @@ submissionsRouter.patch("/:id", async (req, res, next) => {
       sets.push("qualified_by_user_id = CASE WHEN @qualified IS NULL THEN NULL ELSE @actor END");
       params["actor"] = auth.userId;
     }
+    if (body["reviewed"] !== undefined) {
+      sets.push("reviewed_at = CASE WHEN @reviewed = 1 THEN SYSUTCDATETIME() ELSE NULL END");
+      sets.push("reviewed_by_user_id = CASE WHEN @reviewed = 1 THEN @actor ELSE NULL END");
+      params["reviewed"] = body["reviewed"] ? 1 : 0;
+      params["actor"] = auth.userId;
+    }
     const window = body["receivedAt"] !== undefined ? await windowForYear(before.school_year) : null;
     const effects = deriveEditEffects(
       {
@@ -785,10 +876,42 @@ submissionsRouter.patch("/:id", async (req, res, next) => {
       params["duplicateOfId"] = duplicateOf;
     }
 
+    // A review acknowledgment belongs to the flag state it was made against.
+    // When the reason the record is flagged changes (window, school match, or
+    // duplicate flag), clear it so an old acknowledgment does not carry over.
+    // An explicit `reviewed` in the same request wins.
+    if (body["reviewed"] === undefined) {
+      const nextWindowStatus = receivedAtChanged ? effects.windowStatus ?? before.window_status : before.window_status;
+      const nextSchoolId = body["schoolId"] !== undefined ? (body["schoolId"] as number | null) : before.school_id;
+      const nextIsDuplicate = duplicateInputsChanged ? params["isDuplicate"] === 1 : before.is_duplicate;
+      if (
+        flagReasonChanged(
+          { windowStatus: before.window_status, schoolId: before.school_id, isDuplicate: before.is_duplicate },
+          { windowStatus: nextWindowStatus, schoolId: nextSchoolId, isDuplicate: nextIsDuplicate }
+        )
+      ) {
+        sets.push("reviewed_at = NULL");
+        sets.push("reviewed_by_user_id = NULL");
+      }
+    }
+
     if (sets.length === 0) throw new HttpError(422, "VALIDATION_FAILED", "Nothing to update.");
     sets.push("updated_at = SYSUTCDATETIME()");
 
-    await query(`UPDATE dbo.submissions SET ${sets.join(", ")} WHERE id = @id`, params);
+    try {
+      await query(`UPDATE dbo.submissions SET ${sets.join(", ")} WHERE id = @id`, params);
+    } catch (err) {
+      // The reviewed columns come from a hand-applied migration. If it has
+      // not run yet, say so plainly instead of a generic 500.
+      if (isMissingColumnError(err)) {
+        throw new HttpError(
+          503,
+          "MIGRATION_PENDING",
+          "The reviewed migration (019_submission_reviewed.sql) has not been applied to this database yet."
+        );
+      }
+      throw err;
+    }
     const after = await loadSubmission(before.id);
 
     if (studentIdChanged) {
@@ -845,13 +968,37 @@ submissionsRouter.patch("/:id", async (req, res, next) => {
           schoolId: before.school_id,
           receivedAt: before.received_at.toISOString(),
           windowStatus: before.window_status,
-          isDuplicate: before.is_duplicate
+          isDuplicate: before.is_duplicate,
+          reviewedAt: before.reviewed_at?.toISOString() ?? null,
+          reviewedByUserId: before.reviewed_by_user_id
         },
-        after: body,
+        after: {
+          ...body,
+          reviewedAt: after.reviewed_at?.toISOString() ?? null,
+          reviewedByUserId: after.reviewed_by_user_id
+        },
         ip: clientIp(req)
       },
       (err) => logger.error({ err }, "Audit write failed for submission update")
     );
+
+    // Dedicated audit entries so the Audit Trail shows who acknowledged a
+    // flagged record (and who took the acknowledgment back).
+    if (body["reviewed"] !== undefined && after.reviewed_at !== before.reviewed_at) {
+      await audit(
+        {
+          actorUserId: auth.userId,
+          actorLabel: auth.email,
+          action: body["reviewed"] ? "submission.reviewed" : "submission.unreviewed",
+          entityType: "submission",
+          entityId: before.id,
+          before: { reviewedAt: before.reviewed_at?.toISOString() ?? null },
+          after: { reviewedAt: after.reviewed_at?.toISOString() ?? null },
+          ip: clientIp(req)
+        },
+        (err) => logger.error({ err }, "Audit write failed for submission review toggle")
+      );
+    }
 
     res.json({ submission: toApi(after) });
   } catch (err) {

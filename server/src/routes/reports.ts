@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { query } from "../db/pool.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
+import { isMissingColumnError } from "../services/submission-review.js";
 
 export const reportsRouter: Router = Router();
 
@@ -39,30 +40,58 @@ function buildScope(req: { auth?: { role: string; schoolId: number | null }; que
 // ---------------------------------------------------------------------------
 // GET /api/reports/summary — KPI tiles + outcome counts
 // ---------------------------------------------------------------------------
-reportsRouter.get("/summary", async (req, res, next) => {
-  try {
-    const { clause, params } = buildScope(req);
-    const result = await query<{
-      total: number;
-      qualified: number;
-      not_qualified: number;
-      awaiting: number;
-      flagged: number;
-      duplicates: number;
-      schools: number;
-    }>(
-      `
+interface ReportSummaryCounts {
+  total: number;
+  qualified: number;
+  not_qualified: number;
+  awaiting: number;
+  flagged: number;
+  reviewed: number;
+  duplicates: number;
+  schools: number;
+}
+
+/**
+ * KPI counts. `flagged` is the "Outside window" tile: flagged and not yet
+ * reviewed, matching the Submissions "Needs Review" tile. `reviewed` is the
+ * acknowledged subset. Falls back to treating every row as not reviewed when
+ * the hand-applied reviewed_at migration has not been run yet.
+ */
+async function reportSummaryCounts(
+  clause: string,
+  params: Record<string, string | number>
+): Promise<{ recordset: Array<ReportSummaryCounts> }> {
+  const text = (reviewedColumn: boolean) => `
       SELECT COUNT(*) AS total,
              SUM(CASE WHEN s.qualified = 'yes' THEN 1 ELSE 0 END) AS qualified,
              SUM(CASE WHEN s.qualified = 'no' THEN 1 ELSE 0 END) AS not_qualified,
              SUM(CASE WHEN s.qualified IS NULL THEN 1 ELSE 0 END) AS awaiting,
-             SUM(CASE WHEN s.window_status = 'outside' OR s.school_id IS NULL THEN 1 ELSE 0 END) AS flagged,
+             SUM(CASE WHEN ${
+               reviewedColumn
+                 ? "(s.window_status = 'outside' OR s.school_id IS NULL) AND s.reviewed_at IS NULL"
+                 : "s.window_status = 'outside' OR s.school_id IS NULL"
+             } THEN 1 ELSE 0 END) AS flagged,
+             ${
+               reviewedColumn
+                 ? "SUM(CASE WHEN (s.window_status = 'outside' OR s.school_id IS NULL) AND s.reviewed_at IS NOT NULL THEN 1 ELSE 0 END)"
+                 : "0"
+             } AS reviewed,
              SUM(CASE WHEN s.is_duplicate = 1 THEN 1 ELSE 0 END) AS duplicates,
              COUNT(DISTINCT s.school_id) AS schools
       FROM dbo.submissions s WHERE ${clause}
-      `,
-      params
-    );
+      `;
+  try {
+    return await query<ReportSummaryCounts>(text(true), params);
+  } catch (err) {
+    if (!isMissingColumnError(err)) throw err;
+    return query<ReportSummaryCounts>(text(false), params);
+  }
+}
+
+reportsRouter.get("/summary", async (req, res, next) => {
+  try {
+    const { clause, params } = buildScope(req);
+    const result = await reportSummaryCounts(clause, params);
     const row = result.recordset[0];
     res.json({
       total: row?.total ?? 0,
@@ -70,6 +99,7 @@ reportsRouter.get("/summary", async (req, res, next) => {
       notQualified: row?.not_qualified ?? 0,
       awaiting: row?.awaiting ?? 0,
       flagged: row?.flagged ?? 0,
+      reviewed: row?.reviewed ?? 0,
       duplicates: row?.duplicates ?? 0,
       schools: row?.schools ?? 0
     });

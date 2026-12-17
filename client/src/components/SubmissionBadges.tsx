@@ -83,10 +83,18 @@ export function PermissionPill({ value }: { value: Submission["parentPermission"
   return <span className="wcpss-pill wcpss-pill--neutral">Pending</span>;
 }
 
-/** Row tone: green when qualified, orange when flagged. */
+/** True when the record is flagged (outside window, duplicate, or unmatched school). */
+export function isFlagged(s: Pick<Submission, "windowStatus" | "isDuplicate" | "schoolId">): boolean {
+  return s.windowStatus === "outside" || s.isDuplicate || s.schoolId === null;
+}
+
+/**
+ * Row tone: green when qualified, orange when flagged. A flagged row that has
+ * been acknowledged as reviewed keeps its pill but reads muted instead.
+ */
 export function rowClass(s: Submission): string | undefined {
   if (s.qualified === "yes") return "row-qualified";
-  if (s.windowStatus === "outside" || s.isDuplicate || s.schoolId === null) return "row-flagged";
+  if (isFlagged(s)) return s.reviewedAt ? "row-reviewed" : "row-flagged";
   return undefined;
 }
 
@@ -97,6 +105,19 @@ export function StatusPill({ submission }: { submission: Submission }) {
   if (submission.qualified === "yes") return <span className="wcpss-pill wcpss-pill--filled">Qualified</span>;
   if (submission.qualified === "no") return <span className="wcpss-pill wcpss-pill--neutral">Not qualified</span>;
   return <span className="wcpss-pill wcpss-pill--neutral">Pending review</span>;
+}
+
+/** Small "Reviewed" marker for a flagged record that has been acknowledged. */
+export function ReviewedPill({ submission }: { submission: Pick<Submission, "reviewedAt"> }) {
+  if (!submission.reviewedAt) return null;
+  return (
+    <span
+      className="wcpss-pill wcpss-pill--neutral reviewed-pill"
+      title={`Reviewed ${formatDateTime(submission.reviewedAt)}`}
+    >
+      Reviewed
+    </span>
+  );
 }
 
 export function formatDate(iso: string): string {

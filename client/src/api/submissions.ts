@@ -40,6 +40,9 @@ export interface Submission {
   ssaFolder: "yes" | "no" | null;
   currentPlacement: string | null;
   additionalInformation: string | null;
+  reviewedAt: string | null;
+  reviewedByUserId: number | null;
+  reviewedByName: string | null;
   rowVersion: string;
   createdAt: string;
   updatedAt: string;
@@ -62,7 +65,9 @@ export interface SubmissionFilters {
   grade?: string;
   q?: string;
   qualified?: string;
-  flagged?: boolean;
+  /** true = any flagged row; "needs-review" = flagged and not yet reviewed. */
+  flagged?: boolean | "needs-review";
+  reviewed?: boolean;
   duplicates?: boolean;
   sort?: "received" | "student" | "school";
   dir?: "asc" | "desc";
@@ -96,7 +101,14 @@ export function useSubmissionSummary(schoolYear?: string) {
   return useQuery({
     queryKey: ["submissions", "summary", schoolYear ?? "all"],
     queryFn: ({ signal }) =>
-      apiRequest<{ total: number; qualified: number; awaiting: number; flagged: number; duplicates: number }>(
+      apiRequest<{
+        total: number;
+        qualified: number;
+        awaiting: number;
+        flagged: number;
+        reviewed: number;
+        duplicates: number;
+      }>(
         `/api/submissions/summary${schoolYear ? `?schoolYear=${encodeURIComponent(schoolYear)}` : ""}`,
         { signal, token: getAccessToken() }
       )
@@ -132,6 +144,7 @@ export interface SubmissionUpdate {
   ssaFolder?: "yes" | "no" | null;
   currentPlacement?: string | null;
   additionalInformation?: string | null;
+  reviewed?: boolean;
   studentFirstName?: string;
   studentLastName?: string;
   studentGradeLevel?: string | null;

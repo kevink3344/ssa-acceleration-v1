@@ -1,5 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { schoolStaffUpdateSchema } from "./submission-schemas.js";
+import { schoolStaffUpdateSchema, ssaStaffUpdateSchema } from "./submission-schemas.js";
+
+describe("reviewed toggle", () => {
+  it("allows a reviewed-only update for school staff", () => {
+    const parsed = schoolStaffUpdateSchema.safeParse({ rowVersion: "v1", reviewed: true });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.reviewed).toBe(true);
+  });
+
+  it("allows clearing the reviewed state", () => {
+    const parsed = schoolStaffUpdateSchema.safeParse({ rowVersion: "v1", reviewed: false });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.reviewed).toBe(false);
+  });
+
+  it("rejects a non-boolean reviewed value", () => {
+    expect(schoolStaffUpdateSchema.safeParse({ rowVersion: "v1", reviewed: "yes" }).success).toBe(false);
+  });
+
+  it("accepts reviewed for SSA staff too", () => {
+    expect(ssaStaffUpdateSchema.safeParse({ rowVersion: "v1", reviewed: true }).success).toBe(true);
+  });
+
+  it("still rejects an empty update", () => {
+    expect(schoolStaffUpdateSchema.safeParse({ rowVersion: "v1" }).success).toBe(false);
+  });
+});
 
 describe("schoolStaffUpdateSchema score fields", () => {
   it("accepts a numeric percent and a note", () => {

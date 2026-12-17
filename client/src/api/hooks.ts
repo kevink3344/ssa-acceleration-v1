@@ -6,6 +6,8 @@ export interface School {
   id: number;
   name: string;
   shortName: string | null;
+  schoolCode: string | null;
+  stateCode: string | null;
   gradeSpan: string | null;
   calendar: string | null;
   isTrack4: boolean;
@@ -567,6 +569,7 @@ export interface ReportSummary {
   notQualified: number;
   awaiting: number;
   flagged: number;
+  reviewed: number;
   duplicates: number;
   schools: number;
 }

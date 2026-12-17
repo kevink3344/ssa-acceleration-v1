@@ -401,7 +401,13 @@ export function buildOpenApiDocument() {
             { name: "calendarType", in: "query", schema: { type: "string" } },
             { name: "grade", in: "query", schema: { type: "string" } },
             { name: "windowStatus", in: "query", schema: { type: "string", enum: ["within", "outside"] } },
-            { name: "flagged", in: "query", schema: { type: "boolean" } },
+            {
+              name: "flagged",
+              in: "query",
+              schema: { type: "string", enum: ["true", "needs-review"] },
+              description: "true = any flagged row; needs-review = flagged and not yet reviewed"
+            },
+            { name: "reviewed", in: "query", schema: { type: "boolean" }, description: "Filter by reviewed acknowledgment" },
             { name: "duplicates", in: "query", schema: { type: "boolean" } },
             { name: "qualified", in: "query", schema: { type: "string", enum: ["yes", "no", "pending"] } },
             { name: "q", in: "query", schema: { type: "string" }, description: "Search name, student ID, parent, email, or public ID" },
@@ -468,7 +474,7 @@ export function buildOpenApiDocument() {
           summary: "Counts for the dashboard tiles",
           security: [{ bearerAuth: [] }],
           parameters: [{ name: "schoolYear", in: "query", schema: { type: "string" } }],
-          responses: { "200": { description: "Total, qualified, awaiting, flagged, duplicates" } }
+          responses: { "200": { description: "Total, qualified, awaiting, flagged (unreviewed), reviewed, duplicates" } }
         }
       },
       "/api/submissions/years": {
@@ -516,7 +522,8 @@ export function buildOpenApiDocument() {
             { name: "calendarType", in: "query", schema: { type: "string" } },
             { name: "grade", in: "query", schema: { type: "string" } },
             { name: "qualified", in: "query", schema: { type: "string" } },
-            { name: "flagged", in: "query", schema: { type: "boolean" } },
+            { name: "flagged", in: "query", schema: { type: "string", enum: ["true", "needs-review"] } },
+            { name: "reviewed", in: "query", schema: { type: "boolean" } },
             { name: "q", in: "query", schema: { type: "string" } }
           ],
           responses: { "200": { description: "CSV file", content: { "text/csv": {} } } }
@@ -538,7 +545,7 @@ export function buildOpenApiDocument() {
           tags: ["Submissions"],
           summary: "Update review fields (and, for SSA staff, the submission details)",
           description:
-            "Requires the current rowVersion; a stale version returns 409. School staff may change score, scoreNote, qualified, parentPermission, ssaFolder, currentPlacement, and additionalInformation. Changing studentId resets verification and re-runs the Student ID check; changing receivedAt re-evaluates the submission window; changing studentId or requestArea recomputes the duplicate flag.",
+            "Requires the current rowVersion; a stale version returns 409. School staff may change score, scoreNote, qualified, parentPermission, ssaFolder, currentPlacement, additionalInformation, and reviewed. Changing studentId resets verification and re-runs the Student ID check; changing receivedAt re-evaluates the submission window; changing studentId or requestArea recomputes the duplicate flag. Changing the flag reason (window, school match, or duplicate) clears the reviewed acknowledgment.",
           security: [{ bearerAuth: [] }],
           parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
           requestBody: {
@@ -557,6 +564,7 @@ export function buildOpenApiDocument() {
                     ssaFolder: { type: "string", enum: ["yes", "no"], nullable: true },
                     currentPlacement: { type: "string", nullable: true },
                     additionalInformation: { type: "string", nullable: true },
+                    reviewed: { type: "boolean", description: "Mark the flagged record reviewed (true) or not reviewed (false)" },
                     studentFirstName: { type: "string" },
                     studentLastName: { type: "string" },
                     studentGradeLevel: { type: "string", nullable: true },

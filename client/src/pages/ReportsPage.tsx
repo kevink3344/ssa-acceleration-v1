@@ -156,7 +156,7 @@ export function ReportsPage() {
           <div className="wcpss-tile__main">
             <span className="wcpss-tile__value">{summary.data ? summary.data.flagged.toLocaleString() : "—"}</span>
             <span className="wcpss-tile__label">Outside window</span>
-            <span className="wcpss-tile__sub">Outside window or school unmatched</span>
+            <span className="wcpss-tile__sub">{summary.data && summary.data.reviewed > 0 ? `${summary.data.reviewed.toLocaleString()} reviewed` : "Outside window or school unmatched"}</span>
           </div>
         </div>
       </section>

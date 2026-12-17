@@ -17,6 +17,7 @@ import { SubmissionDrawer } from "../components/SubmissionDrawer.js";
 import {
   PermissionPill,
   QualifiedPill,
+  ReviewedPill,
   StatusPill,
   VerifiedMark,
   formatDate,
@@ -33,7 +34,9 @@ const STATUS_FILTERS = [
   { value: "", label: "All" },
   { value: "yes", label: "Qualified" },
   { value: "pending", label: "Needs review" },
-  { value: "flagged", label: "Flagged" }
+  { value: "needs-review", label: "Needs Review (unreviewed)" },
+  { value: "flagged", label: "Flagged" },
+  { value: "reviewed", label: "Reviewed" }
 ];
 
 export function SubmissionsPage() {
@@ -89,7 +92,8 @@ export function SubmissionsPage() {
       grade: grade || undefined,
       q: query || undefined,
       qualified: status === "yes" || status === "pending" ? status : undefined,
-      flagged: status === "flagged" ? true : undefined,
+      flagged: status === "flagged" ? true : status === "needs-review" ? "needs-review" : undefined,
+      reviewed: status === "reviewed" ? true : undefined,
       sort,
       dir,
       page,
@@ -214,10 +218,14 @@ export function SubmissionsPage() {
         <Tile
           value={summary.data?.flagged}
           label="Needs Review"
-          sub="Outside window or school unmatched"
+          sub={
+            summary.data && summary.data.reviewed > 0
+              ? `${summary.data.reviewed.toLocaleString()} reviewed`
+              : "Outside window or school unmatched"
+          }
           accent
-          active={status === "flagged"}
-          onClick={() => resetToFirstPage(setStatus)("flagged")}
+          active={status === "needs-review"}
+          onClick={() => resetToFirstPage(setStatus)("needs-review")}
         />
       </section>
 
@@ -395,6 +403,7 @@ export function SubmissionsPage() {
                 <td className="wcpss-mono" data-label="Received">{formatDate(s.receivedAt)}</td>
                 <td data-label="Status">
                   <StatusPill submission={s} />
+                  <ReviewedPill submission={s} />
                 </td>
                 <td data-label="Qualified">
                   <QualifiedPill value={s.qualified} />

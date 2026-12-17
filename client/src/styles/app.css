@@ -1652,6 +1652,47 @@ html:has(.drawer) {
   color: var(--wcpss-muted);
 }
 
+/* A flagged record acknowledged as reviewed keeps its pill but reads muted. */
+.wcpss-table tbody tr.row-reviewed td {
+  color: var(--wcpss-muted);
+}
+.wcpss-table tbody tr.row-reviewed .wcpss-cell-title {
+  font-weight: 600;
+}
+.reviewed-pill {
+  margin-left: 6px;
+  font-size: 10.5px;
+  opacity: 0.85;
+}
+
+/* Drawer footer: Reviewed / Not Reviewed toggle, with who/when underneath. */
+.drawer__review {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-right: auto;
+}
+.drawer__review-btn {
+  align-self: flex-start;
+  width: auto;
+  flex: 0 0 auto;
+}
+.drawer__review-btn.is-reviewed {
+  background: var(--wcpss-filled-bg);
+  color: var(--wcpss-filled-fg);
+  border-color: #cfe2f0;
+}
+.drawer__review-btn.is-reviewed:hover {
+  background: var(--wcpss-tint);
+  color: var(--wcpss-primary-strong);
+}
+.drawer__review-meta {
+  font-size: 11px;
+  color: var(--wcpss-muted);
+  padding-left: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .drawer {
     animation: none;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, Pin, RotateCw, X } from "lucide-react";
+import { Pin, RotateCw, X } from "lucide-react";
 import type { Submission, SubmissionComment, SubmissionUpdate } from "../api/submissions.js";
 import {
   useAddComment,
@@ -11,7 +11,7 @@ import {
   useUpdateSubmission,
   useVerifyStudentId
 } from "../api/submissions.js";
-import { downloadFile, useSchools, useWindows } from "../api/hooks.js";
+import { useSchools, useWindows } from "../api/hooks.js";
 import { useAuth, isApiError } from "../app/AuthContext.js";
 import { FormAlert } from "./AuthLayout.js";
 import { VerifiedBadge, formatDateTime } from "./SubmissionBadges.js";
@@ -70,6 +70,7 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
   const submission = detail.data?.submission ?? null;
   const isPinned = Boolean(pinned.data?.pinned.some((p) => p.submissionId === submissionId));
   const pinBusy = pin.isPending || unpin.isPending;
+  const reviewBusy = update.isPending;
   const receivedAtDirty = Boolean(
     submission && form && toLocalInput(form.receivedAt) !== toLocalInput(submission.receivedAt)
   );
@@ -193,6 +194,25 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
     if (!comment.trim()) return;
     await addComment.mutateAsync(comment.trim());
     setComment("");
+  }
+
+  /**
+   * Marks the record reviewed (or not reviewed) immediately, without waiting
+   * for Save changes. Uses the current rowVersion so a concurrent edit still
+   * surfaces as a conflict.
+   */
+  async function toggleReviewed() {
+    if (!submission || reviewBusy) return;
+    setError(null);
+    try {
+      await update.mutateAsync({
+        id: submission.id,
+        body: { rowVersion: submission.rowVersion, reviewed: !submission.reviewedAt }
+      });
+      onSaved(submission.reviewedAt ? `Marked ${submission.publicId} not reviewed` : `Marked ${submission.publicId} reviewed`);
+    } catch (err) {
+      setError(isApiError(err) ? err.message : "Could not update the reviewed state.");
+    }
   }
 
   return (
@@ -693,14 +713,32 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
 
         <div className="drawer__foot">
           {submission && (
-            <button
-              className="wcpss-btn wcpss-btn--ghost"
-              onClick={() =>
-                void downloadFile(`/api/submissions/${submission.id}/export.pdf`, `ssa-${submission.publicId}.pdf`)
-              }
-            >
-              <Download size={14} aria-hidden="true" /> PDF
-            </button>
+            <div className="drawer__review">
+              <button
+                type="button"
+                className={
+                  submission.reviewedAt
+                    ? "wcpss-btn wcpss-btn--ghost drawer__review-btn is-reviewed"
+                    : "wcpss-btn wcpss-btn--ghost drawer__review-btn"
+                }
+                onClick={() => void toggleReviewed()}
+                disabled={reviewBusy || !submission}
+                aria-pressed={Boolean(submission.reviewedAt)}
+                title={
+                  submission.reviewedAt
+                    ? `Reviewed ${formatDateTime(submission.reviewedAt)}${submission.reviewedByName ? ` by ${submission.reviewedByName}` : ""} — click to mark not reviewed`
+                    : "Mark this record as reviewed so it stops counting toward Needs Review"
+                }
+              >
+                {submission.reviewedAt ? "Reviewed" : "Mark as reviewed"}
+              </button>
+              {submission.reviewedAt && (
+                <span className="drawer__review-meta">
+                  {submission.reviewedByName ? `${submission.reviewedByName} · ` : ""}
+                  {formatDateTime(submission.reviewedAt)}
+                </span>
+              )}
+            </div>
           )}
           <button className="wcpss-btn wcpss-btn--ghost" onClick={onClose}>
             Cancel

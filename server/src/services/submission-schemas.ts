@@ -115,6 +115,7 @@ const reviewFieldsShape = {
   ssaFolder: z.enum(["yes", "no"]).nullable().optional(),
   currentPlacement: z.string().trim().max(300).nullable().optional(),
   additionalInformation: z.string().trim().max(4000).nullable().optional(),
+  reviewed: z.boolean().optional(),
   rowVersion: z.string().min(1, "Reload the record and try again")
 };
 
@@ -126,7 +127,8 @@ function hasReviewChange(v: Record<string, unknown>): boolean {
     v["parentPermission"] !== undefined ||
     v["ssaFolder"] !== undefined ||
     v["currentPlacement"] !== undefined ||
-    v["additionalInformation"] !== undefined
+    v["additionalInformation"] !== undefined ||
+    v["reviewed"] !== undefined
   );
 }
 
