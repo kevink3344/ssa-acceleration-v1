@@ -184,6 +184,8 @@ export function useSubmissionChecks(id: number | null) {
 export interface PinnedSubmission {
   submissionId: number;
   publicId: string | null;
+  studentName: string;
+  schoolName: string;
   pinnedAt: string;
 }
 

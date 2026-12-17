@@ -76,21 +76,22 @@ export function PinnedPage() {
           <thead>
             <tr>
               <th>Public ID</th>
-              <th>Pinned</th>
+              <th>Student</th>
+              <th>School</th>
               <th style={{ textAlign: "right" }}>Actions</th>
             </tr>
           </thead>
           <tbody>
             {pinned.isLoading && (
               <tr>
-                <td colSpan={3} className="wcpss-table-empty">
+                <td colSpan={4} className="wcpss-table-empty">
                   Loading pinned submissions…
                 </td>
               </tr>
             )}
             {!pinned.isLoading && list.length === 0 && (
               <tr>
-                <td colSpan={3} className="wcpss-table-empty">
+                <td colSpan={4} className="wcpss-table-empty">
                   No pinned submissions yet. Open a submission and click the pin icon to add it here.
                 </td>
               </tr>
@@ -110,7 +111,10 @@ export function PinnedPage() {
                 <td>
                   <span className="wcpss-mono wcpss-cell-title">{pin.publicId ?? `#${pin.submissionId}`}</span>
                 </td>
-                <td className="wcpss-mono">{new Date(pin.pinnedAt).toLocaleString()}</td>
+                <td>
+                  <span className="wcpss-cell-title">{pin.studentName}</span>
+                </td>
+                <td>{pin.schoolName || "—"}</td>
                 <td style={{ textAlign: "right", whiteSpace: "nowrap" }} onClick={(e) => e.stopPropagation()}>
                   <button
                     className="wcpss-btn wcpss-btn--sm wcpss-btn--ghost"

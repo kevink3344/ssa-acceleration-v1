@@ -1,5 +1,6 @@
 import { ensureSchema, FeatureStorageNotReadyError, listValues } from "../db/feature-storage.js";
 import { deleteValue } from "../db/feature-storage.js";
+import { query } from "../db/pool.js";
 import type { FeatureSchema, FeatureSchemaInput, FeatureValue } from "./feature-schema.js";
 import { upsertFeatureValue } from "./feature-values.js";
 
@@ -45,6 +46,8 @@ export async function ensurePinnedSchema(): Promise<FeatureSchema> {
 export interface PinnedSubmission {
   submissionId: number;
   publicId: string | null;
+  studentName: string;
+  schoolName: string;
   pinnedAt: string;
 }
 
@@ -55,19 +58,58 @@ function toPinned(value: FeatureValue): PinnedSubmission | null {
   return {
     submissionId: id,
     publicId: typeof value.data["publicId"] === "string" ? value.data["publicId"] : null,
+    studentName: "",
+    schoolName: "",
     pinnedAt: new Date(Number.isFinite(at) ? at : Date.parse(value.createdAt)).toISOString()
   };
 }
 
-/** The caller's pinned submissions, most recently pinned first. */
+interface SubmissionDisplayRow {
+  id: number;
+  public_id: string;
+  student_first_name: string;
+  student_last_name: string;
+  school_name: string | null;
+  school_name_raw: string;
+}
+
+/** The caller's pinned submissions, most recently pinned first, with the
+ *  student name and school resolved from the live submission row. */
 export async function listPinnedSubmissions(ownerId: string): Promise<PinnedSubmission[]> {
   try {
     const schema = await ensurePinnedSchema();
     const values = await listValues(schema.id, { ownerId });
-    return values
+    const pins = values
       .map(toPinned)
       .filter((p): p is PinnedSubmission => p !== null)
       .sort((a, b) => Date.parse(b.pinnedAt) - Date.parse(a.pinnedAt));
+    if (pins.length === 0) return pins;
+
+    const ids = pins.map((p) => p.submissionId);
+    const params: Record<string, number> = {};
+    const placeholders = ids.map((id, i) => {
+      const key = `id${i}`;
+      params[key] = id;
+      return `@${key}`;
+    });
+    const rows = await query<SubmissionDisplayRow>(
+      `SELECT s.id, s.public_id, s.student_first_name, s.student_last_name, sc.name AS school_name, s.school_name_raw
+       FROM dbo.submissions s LEFT JOIN dbo.schools sc ON sc.id = s.school_id
+       WHERE s.id IN (${placeholders.join(", ")}) AND s.deleted_at IS NULL`,
+      params
+    );
+    const byId = new Map(rows.recordset.map((r) => [r.id, r]));
+    return pins
+      .filter((p) => byId.has(p.submissionId))
+      .map((p) => {
+        const row = byId.get(p.submissionId)!;
+        return {
+          ...p,
+          publicId: row.public_id,
+          studentName: `${row.student_last_name}, ${row.student_first_name}`,
+          schoolName: row.school_name ?? row.school_name_raw
+        };
+      });
   } catch (err) {
     if (err instanceof FeatureStorageNotReadyError) return [];
     throw err;
@@ -86,7 +128,7 @@ export async function pinSubmission(
     data: { recordKey: String(submissionId), publicId, at: Date.now() }
   });
   if (!result.ok) throw new Error(`Could not pin submission: ${result.issues.map((i) => i.message).join(", ")}`);
-  return toPinned(result.value) ?? { submissionId, publicId, pinnedAt: new Date().toISOString() };
+  return toPinned(result.value) ?? { submissionId, publicId, studentName: "", schoolName: "", pinnedAt: new Date().toISOString() };
 }
 
 /** Unpin a submission for the caller. Returns true when a pin was removed. */
