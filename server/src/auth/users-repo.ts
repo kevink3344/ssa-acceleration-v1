@@ -143,7 +143,7 @@ export async function setPasswordHash(userId: number, passwordHash: string): Pro
 
 export async function approveUser(
   userId: number,
-  approvedBy: number,
+  approvedBy: number | null,
   role: Role,
   schoolId: number | null
 ): Promise<void> {

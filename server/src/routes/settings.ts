@@ -8,6 +8,7 @@ import { query } from "../db/pool.js";
 import { clientIp, requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/errors.js";
 import { validateBody } from "../middleware/validate.js";
+import { evaluateAutoApprove } from "../services/auto-approve.js";
 
 export const settingsRouter: Router = Router();
 
@@ -66,6 +67,7 @@ const SETTINGS: SettingDef[] = [
 
 const DEFAULT_SAMPLE_PAYLOAD = '{"studentId":"4196783473"}';
 const KEYS_SQL = SETTINGS.map((s) => `'${s.key}'`).join(", ");
+const AUTO_APPROVE_KEYS_SQL = `'auto_approve_registrations', 'auto_approve_until'`;
 
 function def(key: string): SettingDef {
   const found = SETTINGS.find((s) => s.key === key);
@@ -81,6 +83,15 @@ async function readSettings(): Promise<Record<string, string | null>> {
   for (const s of SETTINGS) map[s.key] = null;
   for (const row of rows.recordset) map[row.setting_key] = row.setting_value;
   return map;
+}
+
+async function readAutoApprove(): Promise<{ enabled: boolean; until: string | null; active: boolean }> {
+  const rows = await query<{ setting_key: string; setting_value: string | null }>(
+    `SELECT setting_key, setting_value FROM dbo.settings WHERE setting_key IN (${AUTO_APPROVE_KEYS_SQL})`
+  );
+  const map: Record<string, string | null> = {};
+  for (const row of rows.recordset) map[row.setting_key] = row.setting_value;
+  return evaluateAutoApprove(map["auto_approve_registrations"], map["auto_approve_until"]);
 }
 
 /** Stored value when present, otherwise the environment fallback. */
@@ -129,7 +140,18 @@ const updateSchema = z
       }, 'Enter a JSON object, for example {"studentId":"4196783473"}')
       .optional(),
     studentIdAuthHeader: z.string().trim().max(100).optional(),
-    studentIdAuthValue: z.string().max(2000).optional()
+    studentIdAuthValue: z.string().max(2000).optional(),
+    autoApproveRegistrations: z.boolean().optional(),
+    autoApproveUntil: z
+      .string()
+      .trim()
+      .max(64)
+      .nullable()
+      .optional()
+      .refine((v) => {
+        if (v === null || v === undefined || v === "") return true;
+        return !Number.isNaN(Date.parse(v));
+      }, "Enter a valid date and time")
   })
   .refine((v) => Object.keys(v).length > 0, "Nothing to update");
 
@@ -151,7 +173,16 @@ settingsRouter.use(requireAuth, requireRole("ssa_admin", "ssa_staff"));
 settingsRouter.get("/", async (_req, res, next) => {
   try {
     const map = await readSettings();
-    res.json({ settings: { ...toApi(map), updatedAt: await lastUpdated() } });
+    const autoApprove = await readAutoApprove();
+    res.json({
+      settings: {
+        ...toApi(map),
+        autoApproveRegistrations: autoApprove.enabled,
+        autoApproveUntil: autoApprove.until,
+        autoApproveActive: autoApprove.active,
+        updatedAt: await lastUpdated()
+      }
+    });
   } catch (err) {
     next(err);
   }
@@ -192,6 +223,7 @@ settingsRouter.put("/", validateBody(updateSchema), async (req, res, next) => {
   try {
     const body = req.body as z.infer<typeof updateSchema>;
     const before = toApi(await readSettings());
+    const beforeAuto = await readAutoApprove();
     const userId = req.auth!.userId;
 
     if (body.studentIdWebhookUrl !== undefined) {
@@ -210,8 +242,16 @@ settingsRouter.put("/", validateBody(updateSchema), async (req, res, next) => {
       const value = body.studentIdAuthValue.trim();
       await upsert("student_id_auth_value", value ? encryptSecret(value) : null, userId);
     }
+    if (body.autoApproveRegistrations !== undefined) {
+      await upsert("auto_approve_registrations", body.autoApproveRegistrations ? "1" : "0", userId);
+    }
+    if (body.autoApproveUntil !== undefined) {
+      const value = body.autoApproveUntil ? new Date(body.autoApproveUntil).toISOString() : null;
+      await upsert("auto_approve_until", value, userId);
+    }
 
     const after = toApi(await readSettings());
+    const afterAuto = await readAutoApprove();
     await audit(
       {
         actorUserId: userId,
@@ -225,7 +265,30 @@ settingsRouter.put("/", validateBody(updateSchema), async (req, res, next) => {
       },
       (err) => logger.error({ err }, "Audit write failed for settings update")
     );
-    res.json({ settings: { ...after, updatedAt: await lastUpdated() } });
+    if (body.autoApproveRegistrations !== undefined || body.autoApproveUntil !== undefined) {
+      await audit(
+        {
+          actorUserId: userId,
+          actorLabel: req.auth!.email,
+          action: "settings.auto_approve_updated",
+          entityType: "settings",
+          entityId: "auto_approve_registrations",
+          before: beforeAuto,
+          after: afterAuto,
+          ip: clientIp(req)
+        },
+        (err) => logger.error({ err }, "Audit write failed for auto-approve settings update")
+      );
+    }
+    res.json({
+      settings: {
+        ...after,
+        autoApproveRegistrations: afterAuto.enabled,
+        autoApproveUntil: afterAuto.until,
+        autoApproveActive: afterAuto.active,
+        updatedAt: await lastUpdated()
+      }
+    });
   } catch (err) {
     next(err);
   }

@@ -345,14 +345,15 @@ export function buildOpenApiDocument() {
       "/api/settings": {
         get: {
           tags: ["Admin"],
-          summary: "Student ID integration settings",
+          summary: "Student ID integration settings and registration auto-approve",
           security: [{ bearerAuth: [] }],
           responses: { "200": { description: "Settings" } }
         },
         put: {
           tags: ["Admin"],
-          summary: "Update integration settings",
-          description: "The auth value is encrypted with AES-256-GCM before storage.",
+          summary: "Update integration settings and registration auto-approve",
+          description:
+            "The auth value is encrypted with AES-256-GCM before storage. autoApproveRegistrations toggles auto-approval of new school staff registrations at email verification; autoApproveUntil (ISO timestamp or null) optionally ends it.",
           security: [{ bearerAuth: [] }],
           responses: { "200": { description: "Updated" } }
         }

@@ -193,6 +193,9 @@ export interface SettingsInfo {
   studentIdAuthHeader: string;
   studentIdAuthValueSet: boolean;
   validationEnabled: boolean;
+  autoApproveRegistrations: boolean;
+  autoApproveUntil: string | null;
+  autoApproveActive: boolean;
   updatedAt: string | null;
 }
 

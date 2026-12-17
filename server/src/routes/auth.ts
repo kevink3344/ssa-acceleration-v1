@@ -12,6 +12,7 @@ import {
   verifyEmailSchema
 } from "../auth/schemas.js";
 import {
+  approveUser,
   createUser,
   findUserByEmailNormalized,
   findUserById,
@@ -21,6 +22,7 @@ import {
   setPasswordHash,
   toPublicUser
 } from "../auth/users-repo.js";
+import { getAutoApproveSetting } from "../services/auto-approve.js";
 import {
   consumeToken,
   issueRefreshToken,
@@ -202,6 +204,7 @@ authRouter.post("/verify-email", validateBody(verifyEmailSchema), async (req, re
     }
     await markEmailVerified(userId);
     const user = await findUserById(userId);
+    const autoApproved = user ? await maybeAutoApprove(user, req) : false;
     await audit(
       {
         actorUserId: userId,
@@ -213,7 +216,12 @@ authRouter.post("/verify-email", validateBody(verifyEmailSchema), async (req, re
       },
       (err) => logger.error({ err }, "Audit write failed for email verification")
     );
-    res.json({ message: "Email confirmed. An SSA administrator will review your access request." });
+    res.json({
+      message: autoApproved
+        ? "Email confirmed. Your account is active — you can sign in now."
+        : "Email confirmed. An SSA administrator will review your access request.",
+      autoApproved
+    });
   } catch (err) {
     next(err);
   }
@@ -232,17 +240,52 @@ authRouter.get("/verify-email", async (req, res) => {
     return;
   }
   await markEmailVerified(userId);
+  const user = await findUserById(userId);
+  const autoApproved = user ? await maybeAutoApprove(user, req) : false;
   res
     .type("html")
     .send(
       `<!doctype html><html><head><meta charset="utf-8"><title>Email confirmed</title></head>
        <body style="font-family:system-ui,sans-serif;padding:40px">
          <h1 style="color:#165788">Email confirmed</h1>
-         <p>Your email address is confirmed. An SSA administrator will review your access request.</p>
+         <p>${
+           autoApproved
+             ? "Your email address is confirmed and your account is active. You can sign in now."
+             : "Your email address is confirmed. An SSA administrator will review your access request."
+         }</p>
          <p><a href="${env.CLIENT_ORIGIN.split(",")[0]}/sign-in">Return to sign in</a></p>
        </body></html>`
     );
 });
+
+/**
+ * When auto-approve is on (and its optional end time has not passed), a newly
+ * verified school-staff account becomes active immediately. approved_by_user_id
+ * stays NULL to record that the system approved it. Existing pending accounts
+ * are never retroactively approved.
+ */
+async function maybeAutoApprove(
+  user: { id: number; email: string; role: string; school_id: number | null; status: string },
+  req: Request
+): Promise<boolean> {
+  if (user.role !== "school_staff" || user.status !== "pending_approval") return false;
+  const setting = await getAutoApproveSetting();
+  if (!setting.active) return false;
+  await approveUser(user.id, null, "school_staff", user.school_id);
+  await audit(
+    {
+      actorUserId: null,
+      actorLabel: "system",
+      action: "user.auto_approved",
+      entityType: "user",
+      entityId: user.id,
+      after: { email: user.email, role: "school_staff", schoolId: user.school_id, autoApproveUntil: setting.until },
+      ip: clientIp(req)
+    },
+    (err) => logger.error({ err }, "Audit write failed for auto-approval")
+  );
+  return true;
+}
 
 // ---------------------------------------------------------------------------
 // POST /api/auth/login
