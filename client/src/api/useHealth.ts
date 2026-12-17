@@ -21,3 +21,13 @@ export function usePublicStats() {
     staleTime: 60_000
   });
 }
+
+import type { PlatformBadgeRule } from "../app/platformBadge.js";
+
+export function usePlatformBadgeRules() {
+  return useQuery({
+    queryKey: ["platform-badge-rules"],
+    queryFn: ({ signal }) => apiGet<{ rules: PlatformBadgeRule[] }>("/api/appearance/platform-badge", signal),
+    staleTime: 60_000
+  });
+}

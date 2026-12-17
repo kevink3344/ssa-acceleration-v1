@@ -182,6 +182,19 @@ export function buildOpenApiDocument() {
           responses: { "200": { description: "Saved" }, "422": { description: "Unknown panel id" } }
         }
       },
+      "/api/appearance/platform-badge": {
+        get: {
+          tags: ["Admin"],
+          summary: "Platform badge rules (public)",
+          responses: { "200": { description: "Rules: title and URL substrings" } }
+        },
+        put: {
+          tags: ["Admin"],
+          summary: "Replace the platform badge rules (admin)",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "Saved" }, "422": { description: "Invalid rules" } }
+        }
+      },
       "/api/stats": {
         get: {
           tags: ["System"],

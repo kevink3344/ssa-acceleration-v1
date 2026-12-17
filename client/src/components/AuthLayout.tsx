@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { usePublicStats } from "../api/useHealth.js";
+import { PlatformBadge } from "./PlatformBadge.js";
 
 /** Split auth layout: WCPSS brand panel on the left, form on the right. */
 export function AuthLayout({
@@ -21,8 +22,9 @@ export function AuthLayout({
     <div className="auth">
       <aside className="auth__aside">
         <div>
-          <div className="wcpss-eyebrow" style={{ color: "#f0934a" }}>
-            {eyebrow}
+          <div className="wcpss-eyebrow auth__eyebrow" style={{ color: "#f0934a" }}>
+            <span>{eyebrow}</span>
+            <PlatformBadge />
           </div>
           <h2>{headline}</h2>
           <p>

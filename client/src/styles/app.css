@@ -226,6 +226,16 @@ html:has(.drawer) {
   font-size: 17px;
   font-weight: 700;
   color: var(--wcpss-ink-strong);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.platform-badge {
+  background: var(--wcpss-accent);
+  color: #fff;
+  border-color: var(--wcpss-accent);
+  text-transform: lowercase;
+  letter-spacing: 0.01em;
 }
 .appbar__crumb {
   font-size: 12px;
@@ -1052,6 +1062,19 @@ html:has(.drawer) {
   color: #fff;
   max-width: 420px;
   line-height: 1.25;
+}
+.auth__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.auth__eyebrow .platform-badge {
+  background: #fff;
+  color: var(--wcpss-primary-strong);
+  border-color: #fff;
+  font-size: 11px;
+  letter-spacing: 0.04em;
 }
 .auth__aside p {
   max-width: 420px;

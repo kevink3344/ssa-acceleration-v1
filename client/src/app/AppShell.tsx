@@ -22,6 +22,7 @@ import { useWindows } from "../api/hooks.js";
 import { usePinnedSubmissions } from "../api/submissions.js";
 import { useAuth } from "./AuthContext.js";
 import { NotificationBell } from "../components/NotificationBell.js";
+import { PlatformBadge } from "../components/PlatformBadge.js";
 import { applyTheme, readTheme, saveTheme, type Theme } from "./theme.js";
 
 interface NavItem {
@@ -206,7 +207,10 @@ export function AppShell() {
               <span className="appbar__crumb-full">SSA Acceleration</span>
               <span className="appbar__crumb-short">SSA</span>
             </div>
-            <div className="appbar__title">Dashboard</div>
+            <div className="appbar__title">
+              Dashboard
+              <PlatformBadge />
+            </div>
           </div>
           <div className="appbar__user">
             {viewingAs && originalUser && (
