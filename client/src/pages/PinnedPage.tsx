@@ -109,7 +109,7 @@ export function PinnedPage() {
                 }}
               >
                 <td>
-                  <span className="wcpss-mono wcpss-cell-title">{pin.publicId ?? `#${pin.submissionId}`}</span>
+                  <span className="wcpss-mono">{pin.publicId ?? `#${pin.submissionId}`}</span>
                 </td>
                 <td>
                   <span className="wcpss-cell-title">{pin.studentName}</span>
