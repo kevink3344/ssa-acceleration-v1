@@ -69,7 +69,7 @@ export function PinnedPage() {
       )}
 
       <div className="wcpss-table-wrap">
-        <table className="wcpss-table wcpss-table--clickable">
+        <table className="wcpss-table wcpss-table--clickable wcpss-table--cards">
           <caption>
             {pinned.data ? `${list.length} pinned submission${list.length === 1 ? "" : "s"}` : "Loading…"}
           </caption>
@@ -108,14 +108,14 @@ export function PinnedPage() {
                   }
                 }}
               >
-                <td>
+                <td data-label="Public ID">
                   <span className="wcpss-mono">{pin.publicId ?? `#${pin.submissionId}`}</span>
                 </td>
-                <td>
+                <td data-label="Student">
                   <span className="wcpss-cell-title">{pin.studentName}</span>
                 </td>
-                <td>{pin.schoolName || "—"}</td>
-                <td style={{ textAlign: "right", whiteSpace: "nowrap" }} onClick={(e) => e.stopPropagation()}>
+                <td data-label="School">{pin.schoolName || "—"}</td>
+                <td data-label="Actions" style={{ textAlign: "right", whiteSpace: "nowrap" }} onClick={(e) => e.stopPropagation()}>
                   <button
                     className="wcpss-btn wcpss-btn--sm wcpss-btn--ghost"
                     disabled={unpin.isPending}
