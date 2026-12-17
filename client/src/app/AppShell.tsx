@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useHealth } from "../api/useHealth.js";
 import { useWindows } from "../api/hooks.js";
+import { usePinnedSubmissions } from "../api/submissions.js";
 import { useAuth } from "./AuthContext.js";
 import { NotificationBell } from "../components/NotificationBell.js";
 import { applyTheme, readTheme, saveTheme, type Theme } from "./theme.js";
@@ -65,6 +66,8 @@ export function AppShell() {
   const health = useHealth();
   const { user, logout, isAdmin, viewingAs, originalUser, stopViewingAs } = useAuth();
   const windows = useWindows(Boolean(user));
+  const pinned = usePinnedSubmissions();
+  const pinnedCount = pinned.data?.pinned.length ?? 0;
   const activeWindow = windows.data?.active ?? null;
   const windowLabel = activeWindow
     ? `${activeWindow.label} · ${activeWindow.status === "open" ? "window open" : activeWindow.status}`
@@ -145,6 +148,11 @@ export function AppShell() {
                   <item.icon size={16} strokeWidth={2} />
                 </span>
                 <span className="label">{item.label}</span>
+                {item.to === "/pinned" && pinnedCount > 0 && (
+                  <span className="side__count" aria-label={`${pinnedCount} pinned`}>
+                    {pinnedCount}
+                  </span>
+                )}
               </NavLink>
             ) : (
               <span
