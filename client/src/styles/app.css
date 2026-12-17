@@ -366,16 +366,21 @@ html:has(.drawer) {
   border-color: var(--wcpss-accent);
   box-shadow: 0 0 0 2px rgba(223, 109, 28, 0.22);
 }
-/* A status pill used as a tile value (Dashboard "Service status"): match the
-   tile value's mono font and size so it does not look small beside the others. */
-.wcpss-tile__value .wcpss-tile-pill {
+/* The Dashboard "Service status" value: plain text in the same mono font and
+   size as the other tile values (no badge). */
+.wcpss-tile-status {
   font-family: var(--wcpss-font-mono);
-  font-size: 30px;
+  font-size: 34px;
   font-weight: 500;
   line-height: 1.05;
   letter-spacing: -0.02em;
-  padding: 2px 12px;
-  text-transform: uppercase;
+  color: var(--wcpss-primary-text);
+}
+.wcpss-tile-status--ok {
+  color: #1e9e3e;
+}
+.wcpss-tile-status--warn {
+  color: var(--wcpss-accent-text);
 }
 
 .wcpss-tile.is-active .wcpss-tile__label {

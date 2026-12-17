@@ -3,8 +3,13 @@ import { useWindows } from "../api/hooks.js";
 import { useAuth } from "../app/AuthContext.js";
 
 function statusPill(tone: "ok" | "warn" | "bad", label: string) {
-  const cls = tone === "ok" ? "wcpss-pill--filled" : tone === "warn" ? "wcpss-pill--vacant" : "wcpss-pill--vacant";
-  return <span className={`wcpss-pill wcpss-tile-pill ${cls}`}>{label}</span>;
+  const cls = tone === "ok" ? "wcpss-tile-status--ok" : "wcpss-tile-status--warn";
+  return (
+    <span className={`wcpss-tile-status ${cls}`}>
+      {label.charAt(0).toUpperCase()}
+      {label.slice(1)}
+    </span>
+  );
 }
 
 export function DashboardPage() {
