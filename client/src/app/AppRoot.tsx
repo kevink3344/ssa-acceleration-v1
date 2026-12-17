@@ -18,8 +18,8 @@ function ForbiddenPage() {
           <FormAlert tone="error">Ask an SSA administrator if you need access.</FormAlert>
         </div>
         <div className="wcpss-row" style={{ marginTop: 16 }}>
-          <a className="wcpss-btn wcpss-btn--ghost" href="/dashboard">
-            Back to dashboard
+          <a className="wcpss-btn wcpss-btn--ghost" href="/submissions">
+            Back to submissions
           </a>
           <button className="wcpss-btn" onClick={() => void logout()}>
             Sign out
@@ -45,13 +45,11 @@ export function RequireSsa() {
 }
 
 /**
- * Landing route: a real administrator lands on the Dashboard; everyone else
- * (school staff, SSA staff, and an admin viewing as someone) lands on
- * Submissions, since the Dashboard is admin-only.
+ * Landing route: everyone lands on Submissions. The Dashboard ("Build Plan")
+ * is admin-only and reached from the bottom of the sidebar.
  */
 export function HomeRedirect() {
-  const { isAdmin, viewingAs } = useAuth();
-  return <Navigate to={isAdmin && !viewingAs ? "/dashboard" : "/submissions"} replace />;
+  return <Navigate to="/submissions" replace />;
 }
 
 export function AppRoot() {

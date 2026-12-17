@@ -1070,9 +1070,6 @@ html:has(.drawer) {
   font-size: 12.5px;
 }
 .auth__eyebrow .platform-badge {
-  background: #fff;
-  color: var(--wcpss-primary-strong);
-  border-color: #fff;
   font-size: 11px;
   letter-spacing: 0.04em;
 }

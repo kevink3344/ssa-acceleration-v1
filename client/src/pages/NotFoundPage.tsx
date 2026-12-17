@@ -9,8 +9,8 @@ export function NotFoundPage() {
       <div className="wcpss-card__body">
         <p>That screen is not built yet.</p>
         <p style={{ marginTop: 12 }}>
-          <Link className="wcpss-btn" to="/dashboard">
-            Back to dashboard
+          <Link className="wcpss-btn" to="/submissions">
+            Back to submissions
           </Link>
         </p>
       </div>

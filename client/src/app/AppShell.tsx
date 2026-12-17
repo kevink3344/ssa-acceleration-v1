@@ -39,7 +39,6 @@ interface NavItem {
 const SSA_ROLES: Array<"ssa_admin" | "ssa_staff"> = ["ssa_admin", "ssa_staff"];
 
 const NAV: NavItem[] = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, enabled: true, adminOnly: true },
   { to: "/submissions", label: "Submissions", icon: Table2, enabled: true },
   { to: "/pinned", label: "Pinned", icon: Pin, enabled: true },
   { to: "/reports", label: "Reports", icon: PieChart, enabled: true },
@@ -47,7 +46,8 @@ const NAV: NavItem[] = [
   { to: "/approvals", label: "Approvals", icon: CheckCircle2, enabled: true, roles: SSA_ROLES },
   { to: "/school-matching", label: "School Matching", icon: ArrowLeftRight, enabled: true, roles: SSA_ROLES },
   { to: "/settings", label: "Settings", icon: Settings, enabled: true, roles: SSA_ROLES },
-  { to: "/audit", label: "Audit Trail", icon: ScrollText, enabled: true, roles: SSA_ROLES }
+  { to: "/audit", label: "Audit Trail", icon: ScrollText, enabled: true, roles: SSA_ROLES },
+  { to: "/dashboard", label: "Build Plan", icon: LayoutDashboard, enabled: true, adminOnly: true }
 ];
 
 const STORAGE_KEY = "ssa.sidebar.collapsed";

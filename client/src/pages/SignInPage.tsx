@@ -47,7 +47,7 @@ export function SignInPage() {
     try {
       await login(email, password, rememberMe);
       saveRemembered(rememberMe, email.trim());
-      const from = (location.state as { from?: string } | null)?.from ?? "/dashboard";
+      const from = (location.state as { from?: string } | null)?.from ?? "/submissions";
       navigate(from, { replace: true });
     } catch (err) {
       setError(isApiError(err) ? err.message : "Something went wrong. Try again.");
