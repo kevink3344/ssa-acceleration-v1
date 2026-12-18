@@ -15,6 +15,7 @@ import { AuditTrailPage } from "../pages/AuditTrailPage.js";
 import { SchoolMatchingPage } from "../pages/SchoolMatchingPage.js";
 import { PinnedPage } from "../pages/PinnedPage.js";
 import { NotificationsPage } from "../pages/NotificationsPage.js";
+import { RecycleBinPage } from "../pages/RecycleBinPage.js";
 
 export function App() {
   return (
@@ -43,6 +44,7 @@ export function App() {
               <Route path="webhook-log" element={<WebhookLogPage />} />
               <Route path="school-matching" element={<SchoolMatchingPage />} />
               <Route path="audit" element={<AuditTrailPage />} />
+              <Route path="recycle-bin" element={<RecycleBinPage />} />
             </Route>
             <Route path="*" element={<NotFoundPage />} />
           </Route>

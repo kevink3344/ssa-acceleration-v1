@@ -516,6 +516,27 @@ export function buildOpenApiDocument() {
           }
         }
       },
+      "/api/submissions/recycle-bin": {
+        get: {
+          tags: ["Submissions"],
+          summary: "Deleted submissions in the Recycle Bin (SSA staff and admins only)",
+          description:
+            "Lists submissions with deleted_at set, newest deletion first. School staff receive 403. Supports schoolYear, schoolId, requestArea, q, page, and limit.",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "schoolYear", in: "query", schema: { type: "string" }, example: "2026-2027" },
+            { name: "schoolId", in: "query", schema: { type: "integer" } },
+            { name: "requestArea", in: "query", schema: { type: "string", enum: ["Math", "ELA"] } },
+            { name: "q", in: "query", schema: { type: "string" }, description: "Search name, student ID, parent, email, or public ID" },
+            { name: "page", in: "query", schema: { type: "integer", default: 1 } },
+            { name: "limit", in: "query", schema: { type: "integer", default: 25, maximum: 100 } }
+          ],
+          responses: {
+            "200": { description: "Page of deleted submissions with total count" },
+            "403": { description: "SSA staff and admins only" }
+          }
+        }
+      },
       "/api/submissions/summary": {
         get: {
           tags: ["Submissions"],
@@ -634,6 +655,59 @@ export function buildOpenApiDocument() {
             "403": { description: "Outside the caller's school" },
             "409": { description: "Someone else changed this record (rowVersion mismatch)" },
             "422": { description: "Validation failed" }
+          }
+        },
+        delete: {
+          tags: ["Submissions"],
+          summary: "Move a submission to the Recycle Bin (soft delete)",
+          description:
+            "Sets deleted_at so the record disappears from the grid, summary, reports, and duplicate detection. SSA staff may delete any record; school staff only their own school's records. Restorable by SSA staff.",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          requestBody: {
+            required: false,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: { reason: { type: "string", maxLength: 300 } }
+                }
+              }
+            }
+          },
+          responses: {
+            "204": { description: "Moved to the Recycle Bin" },
+            "403": { description: "Outside the caller's school" },
+            "404": { description: "Not found" },
+            "422": { description: "Validation failed" }
+          }
+        }
+      },
+      "/api/submissions/{id}/restore": {
+        post: {
+          tags: ["Submissions"],
+          summary: "Restore a submission from the Recycle Bin (SSA staff and admins only)",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          responses: {
+            "200": { description: "Restored submission" },
+            "403": { description: "SSA staff and admins only" },
+            "404": { description: "Not in the Recycle Bin" }
+          }
+        }
+      },
+      "/api/submissions/{id}/permanent": {
+        delete: {
+          tags: ["Submissions"],
+          summary: "Permanently delete a submission from the Recycle Bin (SSA staff and admins only)",
+          description:
+            "The record must already be in the Recycle Bin. Removes its comments and Student ID checks, then the submission. Irreversible; an audit entry records what was purged.",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          responses: {
+            "204": { description: "Permanently deleted" },
+            "403": { description: "SSA staff and admins only" },
+            "404": { description: "Not in the Recycle Bin" }
           }
         }
       },

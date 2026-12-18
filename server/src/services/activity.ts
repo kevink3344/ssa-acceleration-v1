@@ -1,7 +1,12 @@
 import { query } from "../db/pool.js";
 import { logger } from "../config/logger.js";
 
-export type ActivityEventType = "record_added" | "student_id_checked" | "record_edited";
+export type ActivityEventType =
+  | "record_added"
+  | "student_id_checked"
+  | "record_edited"
+  | "record_deleted"
+  | "record_restored";
 
 export interface ActivityEvent {
   submissionId: number;
@@ -43,6 +48,18 @@ export function recordAddedLabel(source: "google_form" | "manual", origin?: stri
 /** Human label for a change made to an existing record. */
 export function recordEditedLabel(changes: string[]): string {
   return `Record edited: ${changes.join("; ")}`;
+}
+
+/** Human label for a record moved to the Recycle Bin. */
+export function recordDeletedLabel(actorLabel: string, reason?: string | null): string {
+  const who = actorLabel ? ` by ${actorLabel}` : "";
+  const why = reason ? ` (${reason})` : "";
+  return `Moved to Recycle Bin${who}${why}`;
+}
+
+/** Human label for a record restored from the Recycle Bin. */
+export function recordRestoredLabel(actorLabel: string): string {
+  return actorLabel ? `Restored from Recycle Bin by ${actorLabel}` : "Restored from Recycle Bin";
 }
 
 /** Human label for the Student ID check result. */

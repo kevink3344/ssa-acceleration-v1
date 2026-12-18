@@ -43,6 +43,10 @@ export interface Submission {
   reviewedAt: string | null;
   reviewedByUserId: number | null;
   reviewedByName: string | null;
+  deletedAt: string | null;
+  deletedByUserId: number | null;
+  deletedByName: string | null;
+  deleteReason: string | null;
   rowVersion: string;
   createdAt: string;
   updatedAt: string;
@@ -87,7 +91,7 @@ export interface SubmissionComment {
   userId: number | null;
   author: string;
   body: string;
-  eventType: "comment" | "record_added" | "student_id_checked" | "record_edited";
+  eventType: "comment" | "record_added" | "student_id_checked" | "record_edited" | "record_deleted" | "record_restored";
   createdAt: string;
 }
 
@@ -142,10 +146,106 @@ export function useSubmissionSummary(schoolYear?: string) {
         flagged: number;
         reviewed: number;
         duplicates: number;
+        deleted: number;
       }>(
         `/api/submissions/summary${schoolYear ? `?schoolYear=${encodeURIComponent(schoolYear)}` : ""}`,
         { signal, token: getAccessToken() }
       )
+  });
+}
+
+export interface RecycleBinFilters {
+  schoolYear?: string;
+  schoolId?: string;
+  requestArea?: string;
+  q?: string;
+  page?: number;
+  limit?: number;
+}
+
+/** Deleted submissions in the Recycle Bin (SSA staff and admins only). */
+export function useRecycleBin(filters: RecycleBinFilters = {}, enabled = true) {
+  return useQuery({
+    queryKey: ["recycle-bin", filters],
+    queryFn: ({ signal }) =>
+      apiRequest<{ submissions: Submission[]; total: number; page: number; limit: number }>(
+        `/api/submissions/recycle-bin${toQuery(filters)}`,
+        { signal, token: getAccessToken() }
+      ),
+    enabled,
+    placeholderData: (prev) => prev
+  });
+}
+
+/** Count of records in the Recycle Bin, for the sidebar badge (SSA only). */
+export function useRecycleBinCount(enabled = true) {
+  return useQuery({
+    queryKey: ["recycle-bin", "count"],
+    queryFn: ({ signal }) =>
+      apiRequest<{ total: number }>("/api/submissions/recycle-bin?limit=1", {
+        signal,
+        token: getAccessToken()
+      }),
+    enabled,
+    select: (data) => data.total
+  });
+}
+
+/** Move a submission to the Recycle Bin (soft delete). */
+export function useDeleteSubmission() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: number; reason?: string }) =>
+      apiRequest<void>(`/api/submissions/${id}`, {
+        method: "DELETE",
+        body: reason?.trim() ? { reason: reason.trim() } : {},
+        token: getAccessToken()
+      }),
+    onSuccess: (_data, variables) => {
+      qc.invalidateQueries({ queryKey: ["submissions"] });
+      qc.invalidateQueries({ queryKey: ["recycle-bin"] });
+      qc.invalidateQueries({ queryKey: ["submission", variables.id] });
+      qc.invalidateQueries({ queryKey: ["pinned-submissions"] });
+      qc.invalidateQueries({ queryKey: ["reports"] });
+    }
+  });
+}
+
+/** Bring a record back from the Recycle Bin (SSA staff and admins only). */
+export function useRestoreSubmission() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiRequest<{ submission: Submission }>(`/api/submissions/${id}/restore`, {
+        method: "POST",
+        body: {},
+        token: getAccessToken()
+      }),
+    onSuccess: (_data, id) => {
+      qc.invalidateQueries({ queryKey: ["submissions"] });
+      qc.invalidateQueries({ queryKey: ["recycle-bin"] });
+      qc.invalidateQueries({ queryKey: ["submission", id] });
+      qc.invalidateQueries({ queryKey: ["pinned-submissions"] });
+      qc.invalidateQueries({ queryKey: ["reports"] });
+    }
+  });
+}
+
+/** Permanently delete a record already in the Recycle Bin (irreversible). */
+export function usePermanentDeleteSubmission() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiRequest<void>(`/api/submissions/${id}/permanent`, {
+        method: "DELETE",
+        token: getAccessToken()
+      }),
+    onSuccess: (_data, id) => {
+      qc.invalidateQueries({ queryKey: ["recycle-bin"] });
+      qc.invalidateQueries({ queryKey: ["submissions"] });
+      qc.invalidateQueries({ queryKey: ["submission", id] });
+      qc.invalidateQueries({ queryKey: ["reports"] });
+    }
   });
 }
 

@@ -14,12 +14,13 @@ import {
   Settings,
   Sun,
   Table2,
+  Trash2,
   Webhook,
   type LucideIcon
 } from "lucide-react";
 import { useHealth } from "../api/useHealth.js";
 import { useWindows } from "../api/hooks.js";
-import { usePinnedSubmissions } from "../api/submissions.js";
+import { usePinnedSubmissions, useRecycleBinCount } from "../api/submissions.js";
 import { useAuth } from "./AuthContext.js";
 import { NotificationBell } from "../components/NotificationBell.js";
 import { SharedSubmissionPanelProvider } from "../components/SharedSubmissionPanel.js";
@@ -48,7 +49,8 @@ const NAV: NavItem[] = [
   { to: "/school-matching", label: "School Matching", icon: ArrowLeftRight, enabled: true, roles: SSA_ROLES },
   { to: "/settings", label: "Settings", icon: Settings, enabled: true, roles: SSA_ROLES },
   { to: "/audit", label: "Audit Trail", icon: ScrollText, enabled: true, roles: SSA_ROLES },
-  { to: "/dashboard", label: "Build Plan", icon: LayoutDashboard, enabled: true, adminOnly: true }
+  { to: "/dashboard", label: "Build Plan", icon: LayoutDashboard, enabled: true, adminOnly: true },
+  { to: "/recycle-bin", label: "Recycle Bin", icon: Trash2, enabled: true, roles: SSA_ROLES }
 ];
 
 const STORAGE_KEY = "ssa.sidebar.collapsed";
@@ -70,6 +72,8 @@ export function AppShell() {
   const windows = useWindows(Boolean(user));
   const pinned = usePinnedSubmissions();
   const pinnedCount = pinned.data?.pinned.length ?? 0;
+  const recycleBin = useRecycleBinCount(user !== null && (user.role === "ssa_admin" || user.role === "ssa_staff"));
+  const recycleCount = recycleBin.data ?? 0;
   const activeWindow = windows.data?.active ?? null;
   const windowLabel = activeWindow
     ? `${activeWindow.label} · ${activeWindow.status === "open" ? "window open" : activeWindow.status}`
@@ -154,6 +158,11 @@ export function AppShell() {
                 {item.to === "/pinned" && pinnedCount > 0 && (
                   <span className="side__count" aria-label={`${pinnedCount} pinned`}>
                     {pinnedCount}
+                  </span>
+                )}
+                {item.to === "/recycle-bin" && recycleCount > 0 && (
+                  <span className="side__count" aria-label={`${recycleCount} in Recycle Bin`}>
+                    {recycleCount}
                   </span>
                 )}
               </NavLink>

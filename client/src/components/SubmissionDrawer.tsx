@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Forward, Pin, RotateCw, X } from "lucide-react";
+import { Forward, Pin, RotateCw, Trash2, X } from "lucide-react";
 import type { Submission, SubmissionComment, SubmissionUpdate } from "../api/submissions.js";
 import {
   useAddComment,
+  useDeleteSubmission,
   usePinSubmission,
   usePinnedSubmissions,
   useSubmission,
@@ -16,6 +17,7 @@ import { useAuth, isApiError } from "../app/AuthContext.js";
 import { FormAlert } from "./AuthLayout.js";
 import { VerifiedBadge, formatDateTime } from "./SubmissionBadges.js";
 import { ShareSubmissionModal } from "./ShareSubmissionModal.js";
+import { ConfirmDialog } from "./ConfirmDialog.js";
 
 interface Props {
   submissionId: number;
@@ -50,6 +52,7 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
   const { user, isStaff } = useAuth();
   const detail = useSubmission(submissionId);
   const update = useUpdateSubmission();
+  const remove = useDeleteSubmission();
   const addComment = useAddComment(submissionId);
   const verify = useVerifyStudentId(submissionId);
   const checks = useSubmissionChecks(submissionId);
@@ -66,6 +69,8 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
   const [width, setWidth] = useState(readDrawerWidth);
   const [resizing, setResizing] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const resizingRef = useRef(false);
   const widthRef = useRef(width);
 
@@ -196,6 +201,19 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
     if (!comment.trim()) return;
     await addComment.mutateAsync(comment.trim());
     setComment("");
+  }
+
+  async function confirmDelete(reason: string) {
+    if (!submission || remove.isPending) return;
+    setDeleteError(null);
+    try {
+      await remove.mutateAsync({ id: submission.id, reason });
+      setConfirmingDelete(false);
+      onSaved(`Moved ${submission.publicId} to Recycle Bin`);
+      onClose();
+    } catch (err) {
+      setDeleteError(isApiError(err) ? err.message : "Could not delete this submission.");
+    }
   }
 
   /**
@@ -756,6 +774,20 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
           <button className="wcpss-btn wcpss-btn--ghost" onClick={onClose}>
             Cancel
           </button>
+          {submission && (
+            <button
+              type="button"
+              className="wcpss-btn wcpss-btn--danger drawer__delete"
+              onClick={() => {
+                setDeleteError(null);
+                setConfirmingDelete(true);
+              }}
+              disabled={remove.isPending}
+              title="Move this submission to the Recycle Bin"
+            >
+              <Trash2 size={14} aria-hidden="true" /> Delete
+            </button>
+          )}
           <button className="wcpss-btn" onClick={save} disabled={!submission || update.isPending || !form}>
             {update.isPending ? "Saving…" : "Save changes"}
           </button>
@@ -766,6 +798,20 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
           submission={submission}
           onClose={() => setSharing(false)}
           onShared={(message) => onSaved(message)}
+        />
+      )}
+      {confirmingDelete && submission && (
+        <ConfirmDialog
+          title="Move to Recycle Bin?"
+          message={`Are you sure? ${submission.studentFirstName} ${submission.studentLastName} (${submission.publicId}) will be moved to the Recycle Bin. It disappears from the submissions list and reports, and SSA staff can restore it later.`}
+          confirmLabel="Move to Recycle Bin"
+          busyLabel="Moving…"
+          reasonLabel="Reason"
+          reasonPlaceholder="e.g. Duplicate, Entered in error"
+          error={deleteError}
+          busy={remove.isPending}
+          onConfirm={(reason) => void confirmDelete(reason)}
+          onCancel={() => setConfirmingDelete(false)}
         />
       )}
       {user && <span className="wcpss-sr-only">Signed in as {user.email}</span>}

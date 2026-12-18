@@ -2120,3 +2120,29 @@ html:has(.drawer) {
     display: none;
   }
 }
+
+/* ---- Danger button + confirm dialog (Recycle Bin) ------------------------ */
+.wcpss-btn--danger {
+  background: #c62828;
+  border-color: #c62828;
+  color: #fff;
+}
+.wcpss-btn--danger:hover:not(:disabled) {
+  background: #a31f1f;
+  border-color: #a31f1f;
+  color: #fff;
+}
+.confirm-modal {
+  width: min(460px, 92vw);
+}
+.drawer__delete {
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.recycle-actions {
+  display: inline-flex;
+  gap: 6px;
+  justify-content: flex-end;
+}

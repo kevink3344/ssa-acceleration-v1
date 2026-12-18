@@ -161,6 +161,13 @@ export const ssaStaffUpdateSchema = z
 
 export const commentSchema = z.object({ body: z.string().trim().min(1, "Write a comment").max(2000) });
 
+/** Optional reason recorded when a submission is moved to the Recycle Bin. */
+export const deleteSubmissionSchema = z.object({
+  reason: z.string().trim().max(300, "Keep the reason under 300 characters").optional()
+});
+
+export type DeleteSubmissionInput = z.infer<typeof deleteSubmissionSchema>;
+
 export const shareSubmissionSchema = z.object({
   recipientIds: z
     .array(z.coerce.number().int().positive())

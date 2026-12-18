@@ -9,9 +9,16 @@ import { pagination, parseIdParam, validateBody } from "../middleware/validate.j
 import { createSubmission } from "../services/intake.js";
 import { notifyStudentIdResult, recordChecks, validateInBackground, validateStudentId } from "../services/student-id.js";
 import { insertForUsers, notifySchoolStaff } from "../services/notifications.js";
-import { recordActivityEvent, recordEditedLabel, studentIdCheckLabel } from "../services/activity.js";
+import {
+  recordActivityEvent,
+  recordDeletedLabel,
+  recordEditedLabel,
+  recordRestoredLabel,
+  studentIdCheckLabel
+} from "../services/activity.js";
 import {
   commentSchema,
+  deleteSubmissionSchema,
   manualSubmissionSchema,
   schoolStaffUpdateSchema,
   shareSubmissionSchema,
@@ -70,6 +77,10 @@ interface SubmissionRow {
   reviewed_at: Date | null;
   reviewed_by_user_id: number | null;
   reviewed_by_name: string | null;
+  deleted_at: Date | null;
+  deleted_by_user_id: number | null;
+  deleted_by_name: string | null;
+  delete_reason: string | null;
   row_version: Buffer;
   created_at: Date;
   updated_at: Date;
@@ -77,10 +88,12 @@ interface SubmissionRow {
 
 const SELECT_SUBMISSION = `
   SELECT s.*, sc.name AS school_name,
-         CASE WHEN u.id IS NULL THEN NULL ELSE u.first_name + ' ' + u.last_name END AS reviewed_by_name
+         CASE WHEN u.id IS NULL THEN NULL ELSE u.first_name + ' ' + u.last_name END AS reviewed_by_name,
+         CASE WHEN du.id IS NULL THEN NULL ELSE du.first_name + ' ' + du.last_name END AS deleted_by_name
   FROM dbo.submissions s
   LEFT JOIN dbo.schools sc ON sc.id = s.school_id
   LEFT JOIN dbo.users u ON u.id = s.reviewed_by_user_id
+  LEFT JOIN dbo.users du ON du.id = s.deleted_by_user_id
 `;
 
 /** Column list used when the reviewed_at migration has not been applied yet. */
@@ -88,10 +101,69 @@ const SELECT_SUBMISSION_WITHOUT_REVIEW = `
   SELECT s.*, sc.name AS school_name,
          CAST(NULL AS DATETIME2(3)) AS reviewed_at,
          CAST(NULL AS INT) AS reviewed_by_user_id,
-         CAST(NULL AS NVARCHAR(200)) AS reviewed_by_name
+         CAST(NULL AS NVARCHAR(200)) AS reviewed_by_name,
+         CAST(NULL AS NVARCHAR(200)) AS deleted_by_name
   FROM dbo.submissions s
   LEFT JOIN dbo.schools sc ON sc.id = s.school_id
 `;
+
+/**
+ * Column list used when the Recycle Bin migration (021) has not been applied
+ * yet: the actor and reason read as NULL, the record still bins on deleted_at.
+ */
+const SELECT_SUBMISSION_WITHOUT_RECYCLE = `
+  SELECT s.*, sc.name AS school_name,
+         CASE WHEN u.id IS NULL THEN NULL ELSE u.first_name + ' ' + u.last_name END AS reviewed_by_name,
+         CAST(NULL AS INT) AS deleted_by_user_id,
+         CAST(NULL AS NVARCHAR(200)) AS deleted_by_name,
+         CAST(NULL AS NVARCHAR(300)) AS delete_reason
+  FROM dbo.submissions s
+  LEFT JOIN dbo.schools sc ON sc.id = s.school_id
+  LEFT JOIN dbo.users u ON u.id = s.reviewed_by_user_id
+`;
+
+/**
+ * Column list used when neither the reviewed_at (019) nor the Recycle Bin
+ * (021) migrations have been applied yet.
+ */
+const SELECT_SUBMISSION_WITHOUT_REVIEW_OR_RECYCLE = `
+  SELECT s.*, sc.name AS school_name,
+         CAST(NULL AS DATETIME2(3)) AS reviewed_at,
+         CAST(NULL AS INT) AS reviewed_by_user_id,
+         CAST(NULL AS NVARCHAR(200)) AS reviewed_by_name,
+         CAST(NULL AS INT) AS deleted_by_user_id,
+         CAST(NULL AS NVARCHAR(200)) AS deleted_by_name,
+         CAST(NULL AS NVARCHAR(300)) AS delete_reason
+  FROM dbo.submissions s
+  LEFT JOIN dbo.schools sc ON sc.id = s.school_id
+`;
+
+/**
+ * Runs a SELECT against dbo.submissions, falling back to the column lists
+ * that omit hand-applied migration columns (reviewed_at, the Recycle Bin
+ * actor/reason) when those columns do not exist yet.
+ */
+async function selectSubmissions(
+  build: (select: string) => { text: string; params: Record<string, string | number | boolean | null | Date | Buffer> }
+): Promise<{ recordset: SubmissionRow[] }> {
+  const variants = [
+    SELECT_SUBMISSION,
+    SELECT_SUBMISSION_WITHOUT_RECYCLE,
+    SELECT_SUBMISSION_WITHOUT_REVIEW,
+    SELECT_SUBMISSION_WITHOUT_REVIEW_OR_RECYCLE
+  ];
+  let lastError: unknown;
+  for (const select of variants) {
+    const { text, params } = build(select);
+    try {
+      return await query<SubmissionRow>(text, params);
+    } catch (err) {
+      if (!isMissingColumnError(err)) throw err;
+      lastError = err;
+    }
+  }
+  throw lastError;
+}
 
 function toApi(row: SubmissionRow) {
   return {
@@ -134,6 +206,10 @@ function toApi(row: SubmissionRow) {
     reviewedAt: row.reviewed_at?.toISOString() ?? null,
     reviewedByUserId: row.reviewed_by_user_id ?? null,
     reviewedByName: row.reviewed_by_name ?? null,
+    deletedAt: row.deleted_at?.toISOString() ?? null,
+    deletedByUserId: row.deleted_by_user_id ?? null,
+    deletedByName: row.deleted_by_name ?? null,
+    deleteReason: row.delete_reason ?? null,
     rowVersion: row.row_version.toString("base64"),
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString()
@@ -143,21 +219,40 @@ function toApi(row: SubmissionRow) {
 export type SubmissionApi = ReturnType<typeof toApi>;
 
 async function loadSubmission(id: number): Promise<SubmissionRow> {
-  let result;
-  try {
-    result = await query<SubmissionRow>(`${SELECT_SUBMISSION} WHERE s.id = @id AND s.deleted_at IS NULL`, { id });
-  } catch (err) {
-    // reviewed_at is added by a hand-applied migration: read it as NULL until
-    // the column exists so the detail view keeps working.
-    if (!isMissingColumnError(err)) throw err;
-    result = await query<SubmissionRow>(
-      `${SELECT_SUBMISSION_WITHOUT_REVIEW} WHERE s.id = @id AND s.deleted_at IS NULL`,
+  const result = await selectSubmissions((select) => ({
+    text: `${select} WHERE s.id = @id AND s.deleted_at IS NULL`,
+    params: { id }
+  }));
+  const row = result.recordset[0];
+  if (!row) {
+    // A binned record is not "missing": say it is in the Recycle Bin so a
+    // notification or stale link explains itself.
+    const binned = await query<{ id: number }>(
+      `SELECT id FROM dbo.submissions WHERE id = @id AND deleted_at IS NOT NULL`,
       { id }
     );
+    if (binned.recordset[0]) {
+      throw new HttpError(404, "IN_RECYCLE_BIN", "This submission is in the Recycle Bin.");
+    }
+    throw new HttpError(404, "NOT_FOUND", "Submission not found.");
   }
-  const row = result.recordset[0];
-  if (!row) throw new HttpError(404, "NOT_FOUND", "Submission not found.");
   return row;
+}
+
+/** A record that is in the Recycle Bin (deleted_at IS NOT NULL). */
+async function loadDeletedSubmission(id: number): Promise<SubmissionRow> {
+  const result = await selectSubmissions((select) => ({
+    text: `${select} WHERE s.id = @id AND s.deleted_at IS NOT NULL`,
+    params: { id }
+  }));
+  const row = result.recordset[0];
+  if (!row) throw new HttpError(404, "NOT_FOUND", "Submission is not in the Recycle Bin.");
+  return row;
+}
+
+/** True when the caller is SSA staff or an SSA administrator. */
+function isSsa(auth: { role: string }): boolean {
+  return auth.role === "ssa_admin" || auth.role === "ssa_staff";
 }
 
 /** School staff may only touch their own school. */
@@ -258,10 +353,21 @@ submissionsRouter.get("/", async (req, res, next) => {
     try {
       result = await pageRows(clause, SELECT_SUBMISSION);
     } catch (err) {
-      // reviewed_at is added by a hand-applied migration: degrade gracefully
-      // when it is missing by treating every row as not reviewed.
+      // reviewed_at and the Recycle Bin columns are added by hand-applied
+      // migrations: degrade gracefully when either is missing.
       if (!isMissingColumnError(err)) throw err;
-      result = await pageRows(clause.replace(/s\.reviewed_at/g, "NULL"), SELECT_SUBMISSION_WITHOUT_REVIEW);
+      const withoutReview = clause.replace(/s\.reviewed_at/g, "NULL");
+      try {
+        result = await pageRows(clause, SELECT_SUBMISSION_WITHOUT_RECYCLE);
+      } catch (err2) {
+        if (!isMissingColumnError(err2)) throw err2;
+        try {
+          result = await pageRows(withoutReview, SELECT_SUBMISSION_WITHOUT_REVIEW);
+        } catch (err3) {
+          if (!isMissingColumnError(err3)) throw err3;
+          result = await pageRows(withoutReview, SELECT_SUBMISSION_WITHOUT_REVIEW_OR_RECYCLE);
+        }
+      }
     }
 
     res.json({
@@ -340,13 +446,75 @@ submissionsRouter.get("/summary", async (req, res, next) => {
     const clause = where.join(" AND ");
     const result = await summaryCounts(clause, params);
     const row = result.recordset[0];
+    // The Recycle Bin count is SSA-only (it spans every school's binned rows).
+    let deleted = 0;
+    if (isSsa(auth)) {
+      const deletedResult = await query<{ n: number }>(
+        `SELECT COUNT(*) AS n FROM dbo.submissions WHERE deleted_at IS NOT NULL${
+          schoolYear ? " AND school_year = @schoolYear" : ""
+        }`,
+        schoolYear ? { schoolYear } : {}
+      );
+      deleted = deletedResult.recordset[0]?.n ?? 0;
+    }
     res.json({
       total: row?.total ?? 0,
       qualified: row?.qualified ?? 0,
       awaiting: row?.awaiting ?? 0,
       flagged: row?.flagged ?? 0,
       reviewed: row?.reviewed ?? 0,
-      duplicates: row?.duplicates ?? 0
+      duplicates: row?.duplicates ?? 0,
+      deleted
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// GET /api/submissions/recycle-bin — deleted submissions (SSA staff only)
+// ---------------------------------------------------------------------------
+submissionsRouter.get("/recycle-bin", requireRole("ssa_admin", "ssa_staff"), async (req, res, next) => {
+  try {
+    const { limit, offset } = pagination(req, 25, 100);
+    const where: string[] = ["s.deleted_at IS NOT NULL"];
+    const params: Record<string, string | number | boolean> = {};
+
+    if (typeof req.query["schoolId"] === "string" && req.query["schoolId"]) {
+      where.push("s.school_id = @schoolId");
+      params["schoolId"] = Number(req.query["schoolId"]);
+    }
+    if (typeof req.query["schoolYear"] === "string" && req.query["schoolYear"]) {
+      where.push("s.school_year = @schoolYear");
+      params["schoolYear"] = req.query["schoolYear"];
+    }
+    if (typeof req.query["requestArea"] === "string" && req.query["requestArea"]) {
+      where.push("s.request_area = @requestArea");
+      params["requestArea"] = req.query["requestArea"];
+    }
+    if (typeof req.query["q"] === "string" && req.query["q"].trim()) {
+      where.push(
+        "(s.student_first_name LIKE @q OR s.student_last_name LIKE @q OR s.student_id LIKE @q OR s.parent_name LIKE @q OR s.email LIKE @q OR s.public_id LIKE @q)"
+      );
+      params["q"] = `%${req.query["q"].trim()}%`;
+    }
+
+    const clause = where.join(" AND ");
+    const total = await query<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM dbo.submissions s WHERE ${clause}`,
+      params
+    );
+    const rows = await selectSubmissions((select) => ({
+      text: `${select} WHERE ${clause} ORDER BY s.deleted_at DESC, s.id DESC
+         OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`,
+      params: { ...params, offset, limit }
+    }));
+
+    res.json({
+      submissions: rows.recordset.map(toApi),
+      total: total.recordset[0]?.n ?? 0,
+      page: Math.floor(offset / limit) + 1,
+      limit
     });
   } catch (err) {
     next(err);
@@ -423,10 +591,10 @@ function exportWhere(req: Request): { clause: string; params: Record<string, str
 submissionsRouter.get("/export.csv", async (req, res, next) => {
   try {
     const { clause, params } = exportWhere(req);
-    const rows = await query<SubmissionRow>(
-      `${SELECT_SUBMISSION} WHERE ${clause} ORDER BY s.received_at DESC`,
+    const rows = await selectSubmissions((select) => ({
+      text: `${select} WHERE ${clause} ORDER BY s.received_at DESC`,
       params
-    );
+    }));
 
     const header = [
       "Public ID",
@@ -500,10 +668,10 @@ submissionsRouter.get("/export.csv", async (req, res, next) => {
 submissionsRouter.get("/export.pdf", async (req, res, next) => {
   try {
     const { clause, params } = exportWhere(req);
-    const rows = await query<SubmissionRow>(
-      `${SELECT_SUBMISSION} WHERE ${clause} ORDER BY s.received_at DESC`,
+    const rows = await selectSubmissions((select) => ({
+      text: `${select} WHERE ${clause} ORDER BY s.received_at DESC`,
       params
-    );
+    }));
 
     const pdf = new PdfBuilder();
     const pageWidth = 842;
@@ -894,6 +1062,155 @@ submissionsRouter.get("/:id", async (req, res, next) => {
         createdAt: c.created_at.toISOString()
       }))
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// DELETE /api/submissions/:id — soft delete (move to the Recycle Bin)
+// ---------------------------------------------------------------------------
+submissionsRouter.delete("/:id", validateBody(deleteSubmissionSchema), async (req, res, next) => {
+  try {
+    const auth = req.auth!;
+    const { reason } = req.body as { reason?: string };
+    const row = await loadSubmission(parseIdParam(req));
+    assertScope(row, req);
+
+    const actorLabel = `${auth.firstName} ${auth.lastName}`.trim();
+    const cleanReason = reason?.trim() || null;
+
+    try {
+      await query(
+        `UPDATE dbo.submissions
+         SET deleted_at = SYSUTCDATETIME(), deleted_by_user_id = @actor, delete_reason = @reason, updated_at = SYSUTCDATETIME()
+         WHERE id = @id AND deleted_at IS NULL`,
+        { id: row.id, actor: auth.userId, reason: cleanReason }
+      );
+    } catch (err) {
+      // The Recycle Bin columns come from a hand-applied migration. Without
+      // them the record still bins on deleted_at alone.
+      if (!isMissingColumnError(err)) throw err;
+      await query(
+        `UPDATE dbo.submissions SET deleted_at = SYSUTCDATETIME(), updated_at = SYSUTCDATETIME()
+         WHERE id = @id AND deleted_at IS NULL`,
+        { id: row.id }
+      );
+    }
+
+    await recordActivityEvent({
+      submissionId: row.id,
+      eventType: "record_deleted",
+      body: recordDeletedLabel(actorLabel, cleanReason)
+    });
+
+    await audit(
+      {
+        actorUserId: auth.userId,
+        actorLabel: auth.email,
+        action: "submission.deleted",
+        entityType: "submission",
+        entityId: row.id,
+        after: { publicId: row.public_id, reason: cleanReason },
+        ip: clientIp(req)
+      },
+      (err) => logger.error({ err }, "Audit write failed for submission delete")
+    );
+
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// POST /api/submissions/:id/restore — bring a record back from the Recycle Bin
+// ---------------------------------------------------------------------------
+submissionsRouter.post("/:id/restore", requireRole("ssa_admin", "ssa_staff"), async (req, res, next) => {
+  try {
+    const auth = req.auth!;
+    const row = await loadDeletedSubmission(parseIdParam(req));
+    const actorLabel = `${auth.firstName} ${auth.lastName}`.trim();
+
+    try {
+      await query(
+        `UPDATE dbo.submissions
+         SET deleted_at = NULL, deleted_by_user_id = NULL, delete_reason = NULL, updated_at = SYSUTCDATETIME()
+         WHERE id = @id AND deleted_at IS NOT NULL`,
+        { id: row.id }
+      );
+    } catch (err) {
+      if (!isMissingColumnError(err)) throw err;
+      await query(
+        `UPDATE dbo.submissions SET deleted_at = NULL, updated_at = SYSUTCDATETIME()
+         WHERE id = @id AND deleted_at IS NOT NULL`,
+        { id: row.id }
+      );
+    }
+
+    await recordActivityEvent({
+      submissionId: row.id,
+      eventType: "record_restored",
+      body: recordRestoredLabel(actorLabel)
+    });
+
+    await audit(
+      {
+        actorUserId: auth.userId,
+        actorLabel: auth.email,
+        action: "submission.restored",
+        entityType: "submission",
+        entityId: row.id,
+        before: { deletedAt: row.deleted_at?.toISOString() ?? null, deletedByUserId: row.deleted_by_user_id, deleteReason: row.delete_reason },
+        after: { publicId: row.public_id },
+        ip: clientIp(req)
+      },
+      (err) => logger.error({ err }, "Audit write failed for submission restore")
+    );
+
+    const restored = await loadSubmission(row.id);
+    res.json({ submission: toApi(restored) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// DELETE /api/submissions/:id/permanent — purge a record already in the bin
+// ---------------------------------------------------------------------------
+submissionsRouter.delete("/:id/permanent", requireRole("ssa_admin", "ssa_staff"), async (req, res, next) => {
+  try {
+    const auth = req.auth!;
+    const row = await loadDeletedSubmission(parseIdParam(req));
+
+    // Child rows with a non-cascading FK must go before the submission itself.
+    // notifications cascade; webhook_events and audit_log are append-only logs.
+    await query(`DELETE FROM dbo.submission_comments WHERE submission_id = @id`, { id: row.id });
+    await query(`DELETE FROM dbo.student_id_checks WHERE submission_id = @id`, { id: row.id });
+    await query(`DELETE FROM dbo.submissions WHERE id = @id AND deleted_at IS NOT NULL`, { id: row.id });
+
+    await audit(
+      {
+        actorUserId: auth.userId,
+        actorLabel: auth.email,
+        action: "submission.purged",
+        entityType: "submission",
+        entityId: row.id,
+        before: {
+          publicId: row.public_id,
+          studentFirstName: row.student_first_name,
+          studentLastName: row.student_last_name,
+          schoolName: row.school_name ?? row.school_name_raw,
+          deletedAt: row.deleted_at?.toISOString() ?? null,
+          deletedByUserId: row.deleted_by_user_id,
+          deleteReason: row.delete_reason
+        },
+        ip: clientIp(req)
+      },
+      (err) => logger.error({ err }, "Audit write failed for submission purge")
+    );
+
+    res.status(204).end();
   } catch (err) {
     next(err);
   }
