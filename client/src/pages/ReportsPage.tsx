@@ -14,7 +14,7 @@ import {
   YAxis
 } from "recharts";
 import { useAuth } from "../app/AuthContext.js";
-import { useWindows } from "../api/hooks.js";
+import { useSchools, useWindows } from "../api/hooks.js";
 import { useSubmissionYears } from "../api/submissions.js";
 import { useReportByCalendar, useReportBySchool, useReportByWeek, useReportSummary } from "../api/hooks.js";
 import { FormAlert } from "../components/AuthLayout.js";
@@ -40,26 +40,39 @@ function formatWeek(iso: string): string {
 }
 
 export function ReportsPage() {
-  const { isStaff } = useAuth();
+  const { isStaff, user } = useAuth();
   const windows = useWindows();
   const years = useSubmissionYears();
+  const schools = useSchools();
 
   const activeYear = windows.data?.active?.schoolYear ?? "";
   const [year, setYear] = useState<string>("");
   const [calendar, setCalendar] = useState<string>("");
+  const [schoolId, setSchoolId] = useState<string>("");
 
   const effectiveYear = year || activeYear || (years.data?.years[0] ?? "");
   const yearOptions = Array.from(new Set([activeYear, ...(years.data?.years ?? [])].filter(Boolean)));
 
+  // School staff are always pinned to their own school by the API; SSA staff
+  // may narrow the report to one school with the picker.
+  const schoolOptions = useMemo(
+    () => [...(schools.data?.schools ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
+    [schools.data]
+  );
+
   const filters = useMemo(
-    () => ({ schoolYear: effectiveYear || undefined, calendarType: calendar || undefined }),
-    [effectiveYear, calendar]
+    () => ({
+      schoolYear: effectiveYear || undefined,
+      calendarType: calendar || undefined,
+      schoolId: isStaff && schoolId ? Number(schoolId) : undefined
+    }),
+    [effectiveYear, calendar, schoolId, isStaff]
   );
 
   const summary = useReportSummary(filters);
   const byWeek = useReportByWeek(filters);
   const byCalendar = useReportByCalendar(filters);
-  const bySchool = useReportBySchool(filters, 10, isStaff);
+  const bySchool = useReportBySchool(filters, 10, isStaff && !schoolId);
 
   const weeks = useMemo(
     () =>
@@ -96,12 +109,21 @@ export function ReportsPage() {
   const maxSchool = Math.max(1, ...(bySchool.data?.schools ?? []).map((s) => s.total));
   const error = summary.error ?? byWeek.error ?? byCalendar.error ?? bySchool.error;
 
+  const isSchoolView = !isStaff || Boolean(schoolId);
+  const selectedSchoolName = isStaff
+    ? (schoolOptions.find((s) => String(s.id) === schoolId)?.name ?? null)
+    : (user?.schoolName ?? "Your school");
+
   return (
     <>
       <div className="page-head">
         <div>
-          <h1>Reports</h1>
-          <div className="lede">Requests, qualification outcomes, and school participation.</div>
+          <h1>{isSchoolView ? "School report" : "Reports"}</h1>
+          <div className="lede">
+            {isSchoolView
+              ? `${selectedSchoolName ?? "Your school"} · requests, outcomes, and window activity for this school.`
+              : "Requests, qualification outcomes, and school participation."}
+          </div>
         </div>
         <div className="spacer" style={{ flex: 1 }} />
         <div className="wcpss-row">
@@ -132,6 +154,22 @@ export function ReportsPage() {
               </option>
             ))}
           </select>
+          {isStaff && (
+            <select
+              className="wcpss-select"
+              value={schoolId}
+              onChange={(e) => setSchoolId(e.target.value)}
+              aria-label="School"
+              style={{ minWidth: 200 }}
+            >
+              <option value="">All schools</option>
+              {schoolOptions.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
       </div>
 
@@ -160,13 +198,23 @@ export function ReportsPage() {
             </span>
           </div>
         </div>
-        <div className="wcpss-tile">
-          <div className="wcpss-tile__main">
-            <span className="wcpss-tile__value">{summary.data ? summary.data.schools.toLocaleString() : "—"}</span>
-            <span className="wcpss-tile__label">Schools participating</span>
-            <span className="wcpss-tile__sub">With at least one request</span>
+        {isSchoolView ? (
+          <div className="wcpss-tile">
+            <div className="wcpss-tile__main">
+              <span className="wcpss-tile__value">{summary.data ? summary.data.duplicates.toLocaleString() : "—"}</span>
+              <span className="wcpss-tile__label">Duplicates</span>
+              <span className="wcpss-tile__sub">Same student, year, and subject</span>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="wcpss-tile">
+            <div className="wcpss-tile__main">
+              <span className="wcpss-tile__value">{summary.data ? summary.data.schools.toLocaleString() : "—"}</span>
+              <span className="wcpss-tile__label">Schools participating</span>
+              <span className="wcpss-tile__sub">With at least one request</span>
+            </div>
+          </div>
+        )}
         <div className="wcpss-tile wcpss-tile--accent">
           <div className="wcpss-tile__main">
             <span className="wcpss-tile__value">{summary.data ? summary.data.flagged.toLocaleString() : "—"}</span>
@@ -285,7 +333,25 @@ export function ReportsPage() {
         </div>
       </div>
 
-      {isStaff && (
+      {isSchoolView ? (
+        <div className="wcpss-card" style={{ marginTop: 14 }}>
+          <div className="wcpss-card__head">
+            <div>
+              <div className="wcpss-card__title">Open this school's submissions</div>
+              <div className="wcpss-card__sub">
+                {selectedSchoolName ?? "Your school"} · filtered to the selected year
+              </div>
+            </div>
+            <div className="spacer" style={{ flex: 1 }} />
+            <Link
+              className="wcpss-btn wcpss-btn--ghost"
+              to={schoolId ? `/submissions?schoolId=${schoolId}` : "/submissions"}
+            >
+              View submissions →
+            </Link>
+          </div>
+        </div>
+      ) : (
         <div className="wcpss-card" style={{ marginTop: 14 }}>
           <div className="wcpss-card__head">
             <div>

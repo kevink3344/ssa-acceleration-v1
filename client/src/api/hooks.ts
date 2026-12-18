@@ -585,6 +585,8 @@ export interface ReportSummary {
   reviewed: number;
   duplicates: number;
   schools: number;
+  /** True when the report is limited to the caller's own school (school staff). */
+  mine?: boolean;
 }
 
 export interface ReportWeek {
@@ -602,12 +604,15 @@ export interface ReportSchool {
 export interface ReportFilters {
   schoolYear?: string;
   calendarType?: string;
+  /** SSA staff only: narrow the report to one school. Ignored for school staff. */
+  schoolId?: number;
 }
 
 function reportQuery(filters: ReportFilters): string {
   const params = new URLSearchParams();
   if (filters.schoolYear) params.set("schoolYear", filters.schoolYear);
   if (filters.calendarType) params.set("calendarType", filters.calendarType);
+  if (filters.schoolId) params.set("schoolId", String(filters.schoolId));
   const text = params.toString();
   return text ? `?${text}` : "";
 }

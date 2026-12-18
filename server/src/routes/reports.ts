@@ -15,7 +15,8 @@ interface Scope {
 /**
  * Builds the WHERE clause shared by every report: soft-deleted rows are
  * excluded, school staff are pinned to their school, and the optional
- * schoolYear / calendarType filters apply the same way as on Submissions.
+ * schoolYear / calendarType / schoolId filters apply the same way as on
+ * Submissions. SSA staff may narrow a report to one school with `schoolId`.
  */
 function buildScope(req: { auth?: { role: string; schoolId: number | null }; query: Record<string, unknown> }): Scope {
   const auth = req.auth!;
@@ -24,6 +25,12 @@ function buildScope(req: { auth?: { role: string; schoolId: number | null }; que
   if (auth.role === "school_staff") {
     where.push("s.school_id = @scopeSchool");
     params["scopeSchool"] = auth.schoolId ?? -1;
+  } else if (typeof req.query["schoolId"] === "string" && req.query["schoolId"]) {
+    const requested = Number(req.query["schoolId"]);
+    if (Number.isInteger(requested) && requested > 0) {
+      where.push("s.school_id = @schoolId");
+      params["schoolId"] = requested;
+    }
   }
   if (typeof req.query["schoolYear"] === "string" && req.query["schoolYear"]) {
     where.push("s.school_year = @schoolYear");
@@ -101,7 +108,10 @@ reportsRouter.get("/summary", async (req, res, next) => {
       flagged: row?.flagged ?? 0,
       reviewed: row?.reviewed ?? 0,
       duplicates: row?.duplicates ?? 0,
-      schools: row?.schools ?? 0
+      schools: row?.schools ?? 0,
+      // True when the numbers are limited to the caller's own school
+      // (school staff), so the UI can label the view "Your school".
+      mine: req.auth?.role === "school_staff"
     });
   } catch (err) {
     next(err);
