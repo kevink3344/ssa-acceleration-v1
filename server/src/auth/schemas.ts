@@ -28,10 +28,10 @@ export const publicUserSchema = z.object({
 });
 export type PublicUser = z.infer<typeof publicUserSchema>;
 
-// 12+ characters with at least one letter, one number, and one symbol.
+// 8+ characters with at least one letter, one number, and one symbol.
 export const passwordSchema = z
   .string()
-  .min(12, "Use at least 12 characters")
+  .min(8, "Use at least 8 characters")
   .max(200, "Password is too long")
   .regex(/[A-Za-z]/, "Include at least one letter")
   .regex(/[0-9]/, "Include at least one number")
@@ -59,6 +59,17 @@ export const forgotPasswordSchema = z.object({ email: emailSchema });
 
 export const resetPasswordSchema = z.object({
   token: z.string().min(20).max(200),
+  password: passwordSchema
+});
+
+/** Signed-in user changing their own password. */
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Enter your current password").max(200),
+  newPassword: passwordSchema
+});
+
+/** SSA staff setting a new password for another account. */
+export const resetUserPasswordSchema = z.object({
   password: passwordSchema
 });
 

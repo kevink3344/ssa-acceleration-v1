@@ -5,6 +5,7 @@ import {
   useApproveUser,
   useCreateUser,
   useRejectUser,
+  useResetUserPassword,
   useSchools,
   useUpdateUser,
   useUsers,
@@ -68,6 +69,7 @@ function UserDrawer({ userId, onClose }: { userId: number; onClose: () => void }
   const approve = useApproveUser();
   const reject = useRejectUser();
   const update = useUpdateUser();
+  const resetPassword = useResetUserPassword();
 
   const record = users.data?.users.find((u) => u.id === userId) ?? null;
 
@@ -81,6 +83,9 @@ function UserDrawer({ userId, onClose }: { userId: number; onClose: () => void }
   const [confirming, setConfirming] = useState<"reject" | "disable" | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [viewingAs, setViewingAs] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [resetDone, setResetDone] = useState(false);
 
   // Re-seed the form only when the account itself changes, not on every refetch.
   const recordKey = record
@@ -107,7 +112,8 @@ function UserDrawer({ userId, onClose }: { userId: number; onClose: () => void }
   }, [onClose]);
 
   const isSelf = record?.id === me?.id;
-  const busy = approve.isPending || reject.isPending || update.isPending;
+  const busy = approve.isPending || reject.isPending || update.isPending || resetPassword.isPending;
+  const newPasswordValid = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(newPassword);
   const schoolId = form.schoolId ? Number(form.schoolId) : null;
   const schoolValid = form.role === "school_staff" ? schoolId !== null : schoolId === null;
   const dirty =
@@ -178,6 +184,21 @@ function UserDrawer({ userId, onClose }: { userId: number; onClose: () => void }
       setError(isApiError(err) ? err.message : "Could not view as this user.");
     } finally {
       setViewingAs(false);
+    }
+  }
+
+  async function onResetPassword() {
+    if (!record) return;
+    setError(null);
+    setResetDone(false);
+    const ok = await run(
+      () => resetPassword.mutateAsync({ id: record.id, password: newPassword }),
+      "Could not reset this password."
+    );
+    if (ok) {
+      setNewPassword("");
+      setResetting(false);
+      setResetDone(true);
     }
   }
 
@@ -353,6 +374,54 @@ function UserDrawer({ userId, onClose }: { userId: number; onClose: () => void }
                 </fieldset>
               )}
 
+              {resetting && (
+                <fieldset className="fieldset">
+                  <legend>Reset password</legend>
+                  <div className="wcpss-muted" style={{ fontSize: 12.5 }}>
+                    Set a new password for {record.firstName} {record.lastName}. They are signed out everywhere and
+                    must use the new password. Share it with them directly.
+                  </div>
+                  <div className="wcpss-field">
+                    <label className="wcpss-label" htmlFor="user-reset-password">
+                      New password
+                    </label>
+                    <input
+                      id="user-reset-password"
+                      className="wcpss-input"
+                      type="password"
+                      autoComplete="new-password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                    />
+                    <span className="wcpss-muted" style={{ fontSize: 12 }}>
+                      At least 8 characters with a letter, a number, and a symbol.
+                    </span>
+                  </div>
+                  <div className="wcpss-row">
+                    <button
+                      className="wcpss-btn wcpss-btn--ghost"
+                      onClick={() => {
+                        setResetting(false);
+                        setNewPassword("");
+                      }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      className="wcpss-btn wcpss-btn--accent"
+                      disabled={busy || !newPasswordValid}
+                      onClick={() => void onResetPassword()}
+                    >
+                      {resetPassword.isPending ? "Resetting…" : "Reset password"}
+                    </button>
+                  </div>
+                </fieldset>
+              )}
+
+              {resetDone && (
+                <FormAlert tone="success">Password reset. The user has been signed out and must use the new password.</FormAlert>
+              )}
+
               {error && <FormAlert tone="error">{error}</FormAlert>}
             </>
           )}
@@ -368,6 +437,18 @@ function UserDrawer({ userId, onClose }: { userId: number; onClose: () => void }
             {record.status === "active" && !isSelf && confirming === null && (
               <button className="wcpss-btn wcpss-btn--ghost" disabled={busy} onClick={() => setConfirming("disable")}>
                 Disable
+              </button>
+            )}
+            {!isSelf && !resetting && confirming === null && (
+              <button
+                className="wcpss-btn wcpss-btn--ghost"
+                disabled={busy}
+                onClick={() => {
+                  setResetting(true);
+                  setResetDone(false);
+                }}
+              >
+                Reset password
               </button>
             )}
             {record.status === "disabled" && !isSelf && (
@@ -441,7 +522,7 @@ function AddUserDrawer({ onClose }: { onClose: () => void }) {
 
   const schoolId = form.schoolId ? Number(form.schoolId) : null;
   const schoolValid = form.role === "school_staff" ? schoolId !== null : schoolId === null;
-  const passwordValid = form.password.length >= 12;
+  const passwordValid = form.password.length >= 8;
   const canSave =
     form.firstName.trim() &&
     form.lastName.trim() &&
@@ -582,7 +663,7 @@ function AddUserDrawer({ onClose }: { onClose: () => void }) {
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
               />
               <span className="wcpss-muted" style={{ fontSize: 12 }}>
-                At least 12 characters with a letter, a number, and a symbol. Share it with the person directly.
+                At least 8 characters with a letter, a number, and a symbol. Share it with the person directly.
               </span>
             </div>
           </fieldset>

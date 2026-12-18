@@ -148,6 +148,17 @@ export function useUpdateUser() {
   });
 }
 
+export function useResetUserPassword() {
+  return useMutation({
+    mutationFn: ({ id, password }: { id: number; password: string }) =>
+      apiRequest<{ message: string }>(`/api/users/${id}/reset-password`, {
+        method: "POST",
+        body: { password },
+        token: getAccessToken()
+      })
+  });
+}
+
 export function useRegister() {
   return useMutation({
     mutationFn: (input: {
@@ -185,6 +196,17 @@ export function useResetPassword() {
   return useMutation({
     mutationFn: (input: { token: string; password: string }) =>
       apiRequest<{ message: string }>("/api/auth/reset-password", { method: "POST", body: input })
+  });
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (input: { currentPassword: string; newPassword: string }) =>
+      apiRequest<{ message: string }>("/api/auth/change-password", {
+        method: "POST",
+        body: input,
+        token: getAccessToken()
+      })
   });
 }
 

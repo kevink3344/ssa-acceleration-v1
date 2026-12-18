@@ -3,8 +3,9 @@ import { Router } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { audit } from "../auth/audit.js";
 import { notifyAdmins } from "../services/notifications.js";
-import { hashPassword, signAccessToken, verifyPassword } from "../auth/crypto.js";
+import { hashPassword, hashToken, signAccessToken, verifyPassword } from "../auth/crypto.js";
 import {
+  changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
@@ -13,6 +14,7 @@ import {
 } from "../auth/schemas.js";
 import {
   approveUser,
+  changePasswordHash,
   createUser,
   findUserByEmailNormalized,
   findUserById,
@@ -472,6 +474,67 @@ authRouter.post("/forgot-password", loginLimiter, validateBody(forgotPasswordSch
     next(err);
   }
 });
+
+// ---------------------------------------------------------------------------
+// POST /api/auth/change-password — a signed-in user changes their own password
+// ---------------------------------------------------------------------------
+authRouter.post(
+  "/change-password",
+  requireAuth,
+  validateBody(changePasswordSchema),
+  async (req, res, next) => {
+    try {
+      const { currentPassword, newPassword } = req.body as {
+        currentPassword: string;
+        newPassword: string;
+      };
+      const auth = req.auth!;
+      if (auth.actingAs) {
+        throw new HttpError(
+          403,
+          "FORBIDDEN",
+          "Stop viewing as another user before changing a password."
+        );
+      }
+
+      const user = await findUserById(auth.userId);
+      if (!user) throw new HttpError(404, "NOT_FOUND", "Account not found.");
+
+      if (!(await verifyPassword(currentPassword, user.password_hash))) {
+        throw new HttpError(422, "INVALID_PASSWORD", "Your current password is incorrect.", {
+          currentPassword: "Your current password is incorrect."
+        });
+      }
+      if (await verifyPassword(newPassword, user.password_hash)) {
+        throw new HttpError(
+          422,
+          "PASSWORD_UNCHANGED",
+          "Choose a password that is different from your current one.",
+          { newPassword: "Choose a password that is different from your current one." }
+        );
+      }
+
+      const refresh = readCookie(req, REFRESH_COOKIE);
+      await changePasswordHash(auth.userId, await hashPassword(newPassword), refresh ? hashToken(refresh) : null);
+
+      await audit(
+        {
+          actorUserId: auth.userId,
+          actorLabel: auth.email,
+          action: "user.password_changed",
+          entityType: "user",
+          entityId: auth.userId,
+          ip: clientIp(req)
+        },
+        (err) => logger.error({ err }, "Audit write failed for password change")
+      );
+
+      res.json({ message: "Password updated. Other sessions have been signed out." });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 // ---------------------------------------------------------------------------
 // POST /api/auth/reset-password

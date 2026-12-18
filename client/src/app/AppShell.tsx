@@ -3,7 +3,6 @@ import { NavLink, Outlet } from "react-router-dom";
 import {
   ArrowLeftRight,
   LayoutDashboard,
-  LogOut,
   Menu,
   Moon,
   PanelLeft,
@@ -22,6 +21,7 @@ import { useNavigationSettings, useWindows } from "../api/hooks.js";
 import { usePinnedSubmissions, useRecycleBinCount } from "../api/submissions.js";
 import { useAuth } from "./AuthContext.js";
 import { NotificationBell } from "../components/NotificationBell.js";
+import { UserMenu } from "../components/UserMenu.js";
 import { SharedSubmissionPanelProvider } from "../components/SharedSubmissionPanel.js";
 import { PlatformBadge } from "../components/PlatformBadge.js";
 import { applyTheme, readTheme, saveTheme, type Theme } from "./theme.js";
@@ -82,7 +82,7 @@ export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [theme, setTheme] = useState<Theme>(readTheme);
   const health = useHealth();
-  const { user, logout, isAdmin, viewingAs, originalUser, stopViewingAs } = useAuth();
+  const { user, isAdmin, viewingAs, originalUser, stopViewingAs } = useAuth();
   const windows = useWindows(Boolean(user));
   const pinned = usePinnedSubmissions();
   const pinnedCount = pinned.data?.pinned.length ?? 0;
@@ -258,14 +258,6 @@ export function AppShell() {
                 <span className={`wcpss-pill ${isAdmin ? "wcpss-pill--accent" : "wcpss-pill--filled"}`}>
                   {user.role === "ssa_admin" ? "SSA Admin" : user.role === "ssa_staff" ? "SSA Staff" : "School Staff"}
                 </span>
-                <span>
-                  {user.firstName} {user.lastName}
-                  {user.schoolName ? ` · ${user.schoolName}` : ""}
-                </span>
-                <div className="avatar" aria-hidden="true">
-                  {user.firstName.charAt(0)}
-                  {user.lastName.charAt(0)}
-                </div>
                 <button
                   className="icon-btn"
                   type="button"
@@ -276,15 +268,7 @@ export function AppShell() {
                   {theme === "dark" ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
                 </button>
                 <NotificationBell />
-                <button
-                  className="icon-btn"
-                  type="button"
-                  onClick={() => void logout()}
-                  title="Sign out"
-                  aria-label="Sign out"
-                >
-                  <LogOut size={17} aria-hidden="true" />
-                </button>
+                <UserMenu />
               </>
             )}
           </div>

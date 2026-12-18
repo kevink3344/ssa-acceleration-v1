@@ -1036,6 +1036,110 @@ html:has(.drawer) {
   text-decoration: underline;
 }
 
+/* ---- User menu (name + avatar dropdown) --------------------------------- */
+.user-menu {
+  position: relative;
+  display: inline-flex;
+}
+.user-menu__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px 3px 4px;
+  border: 1px solid transparent;
+  border-radius: var(--wcpss-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.user-menu__trigger:hover,
+.user-menu__trigger[aria-expanded="true"] {
+  background: var(--wcpss-tint);
+  border-color: var(--wcpss-tint-line);
+}
+.user-menu__name {
+  white-space: nowrap;
+}
+.user-menu__chevron {
+  color: var(--wcpss-muted);
+  flex: 0 0 auto;
+}
+.user-menu__panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 250px;
+  max-width: calc(100vw - 24px);
+  background: var(--wcpss-bg);
+  border: 1px solid var(--wcpss-line);
+  border-radius: var(--wcpss-radius);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  z-index: 60;
+  overflow: hidden;
+}
+.user-menu__head {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--wcpss-line);
+}
+.user-menu__head-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--wcpss-ink-strong);
+}
+.user-menu__head-email {
+  font-size: 12px;
+  color: var(--wcpss-muted);
+  overflow-wrap: anywhere;
+}
+.user-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--wcpss-line);
+  background: transparent;
+  color: var(--wcpss-ink-strong);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.user-menu__item:last-child {
+  border-bottom: none;
+}
+.user-menu__item:hover {
+  background: var(--wcpss-tint);
+}
+.user-menu__item--danger {
+  color: #b42318;
+}
+.user-menu__item--danger:hover {
+  background: var(--wcpss-orange-tint);
+}
+.user-menu__hint {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--wcpss-muted);
+}
+
+/* ---- Change password page ----------------------------------------------- */
+.change-password-card {
+  max-width: 520px;
+}
+.change-password-form {
+  display: grid;
+  gap: 14px;
+}
+.change-password-actions {
+  margin-top: 4px;
+}
+
 /* Notifications page */
 .notif-link {
   display: flex;
@@ -1517,6 +1621,17 @@ html:has(.drawer) {
   max-width: 100%;
   box-sizing: border-box;
 }
+
+/* A select inside a field fills the field, and its wrapper does too, so the
+   CSS chevron (anchored to the wrapper's right edge) sits inside the control
+   rather than floating at the far right of a stretched wrapper. */
+.wcpss-field > .wcpss-select-wrap {
+  display: block;
+  width: 100%;
+}
+.wcpss-field > .wcpss-select-wrap > .wcpss-select {
+  width: 100%;
+}
 .drawer__foot {
   padding: 12px 20px;
   border-top: 1px solid var(--wcpss-line-soft);
@@ -1983,6 +2098,13 @@ html:has(.drawer) {
   }
   .appbar__user > span:not(.wcpss-pill) {
     display: none;
+  }
+  .user-menu__name,
+  .user-menu__chevron {
+    display: none;
+  }
+  .user-menu__trigger {
+    padding: 2px;
   }
   .side {
     display: flex;

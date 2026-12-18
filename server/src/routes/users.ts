@@ -5,6 +5,7 @@ import {
   approveSchema,
   createUserSchema,
   rejectSchema,
+  resetUserPasswordSchema,
   updateUserSchema,
   roleSchema,
   userStatusSchema
@@ -16,6 +17,7 @@ import {
   findUserById,
   listUsers,
   rejectUser,
+  setPasswordHash,
   toPublicUser,
   updateUserFields
 } from "../auth/users-repo.js";
@@ -228,6 +230,41 @@ usersRouter.post("/:id/reject", requireRole("ssa_admin", "ssa_staff"), validateB
     next(err);
   }
 });
+
+// ---------------------------------------------------------------------------
+// POST /api/users/:id/reset-password — SSA staff set a new password for an account
+// ---------------------------------------------------------------------------
+usersRouter.post(
+  "/:id/reset-password",
+  requireRole("ssa_admin", "ssa_staff"),
+  validateBody(resetUserPasswordSchema),
+  async (req, res, next) => {
+    try {
+      const id = parseIdParam(req);
+      const { password } = req.body as { password: string };
+      const user = await findUserById(id);
+      if (!user) throw new HttpError(404, "NOT_FOUND", "User not found.");
+
+      await setPasswordHash(id, await hashPassword(password));
+      await revokeAllRefreshTokens(id);
+      await audit(
+        {
+          actorUserId: req.auth!.userId,
+          actorLabel: req.auth!.email,
+          action: "user.password_reset_by_staff",
+          entityType: "user",
+          entityId: id,
+          after: { email: user.email, role: user.role },
+          ip: clientIp(req)
+        },
+        (err) => logger.error({ err }, "Audit write failed for staff password reset")
+      );
+      res.json({ message: "Password reset. The user has been signed out and must use the new password." });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 // ---------------------------------------------------------------------------
 // PATCH /api/users/:id — role, school, status, name

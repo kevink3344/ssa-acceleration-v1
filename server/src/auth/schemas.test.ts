@@ -6,6 +6,10 @@ describe("passwordSchema", () => {
     expect(passwordSchema.safeParse("StrongPass!2027").success).toBe(true);
   });
 
+  it("accepts an 8-character password meeting the character rules", () => {
+    expect(passwordSchema.safeParse("Abcd123!").success).toBe(true);
+  });
+
   it.each([
     ["too short", "Short!1"],
     ["no letter", "12345678901!"],

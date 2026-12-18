@@ -4,7 +4,7 @@ import { isApiError } from "../app/AuthContext.js";
 import { useRegister, useSchools } from "../api/hooks.js";
 import { AuthLayout, FieldError, FormAlert } from "../components/AuthLayout.js";
 
-const PASSWORD_RULES = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,}$/;
+const PASSWORD_RULES = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
 
 export function RegisterPage() {
   const schools = useSchools();
@@ -26,7 +26,7 @@ export function RegisterPage() {
     if (!form.lastName.trim()) e.lastName = "Last name is required";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = "Enter a valid email address";
     if (!form.schoolId) e.schoolId = "Choose your school";
-    if (!PASSWORD_RULES.test(form.password)) e.password = "12+ characters with a letter, number, and symbol";
+    if (!PASSWORD_RULES.test(form.password)) e.password = "8+ characters with a letter, number, and symbol";
     if (form.confirm !== form.password) e.confirm = "Passwords do not match";
     return e;
   }, [form]);
@@ -196,12 +196,12 @@ export function RegisterPage() {
             className="wcpss-input"
             type="password"
             autoComplete="new-password"
-            placeholder="At least 12 characters"
+            placeholder="At least 8 characters"
             value={form.password}
             onChange={(e) => update("password", e.target.value)}
           />
           <span className="wcpss-muted" style={{ fontSize: 12 }}>
-            At least 12 characters, one letter, one number, one symbol.
+            At least 8 characters, one letter, one number, one symbol.
           </span>
           <FieldError message={fieldError("password")} />
         </div>

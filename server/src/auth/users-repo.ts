@@ -1,4 +1,5 @@
 import { query } from "../db/pool.js";
+import { revokeAllRefreshTokens } from "./tokens-repo.js";
 import type { PublicUser, Role, UserStatus } from "./schemas.js";
 
 interface UserRow {
@@ -139,6 +140,28 @@ export async function setPasswordHash(userId: number, passwordHash: string): Pro
     `UPDATE dbo.users SET password_hash = @hash, failed_login_count = 0, locked_until = NULL, updated_at = SYSUTCDATETIME() WHERE id = @id`,
     { id: userId, hash: passwordHash }
   );
+}
+
+/**
+ * Changes a password and signs the user out everywhere else. The caller's own
+ * refresh token (`keepRefreshTokenHash`) stays alive so this session continues;
+ * when it is unknown every session is revoked.
+ */
+export async function changePasswordHash(
+  userId: number,
+  passwordHash: string,
+  keepRefreshTokenHash: string | null
+): Promise<void> {
+  await setPasswordHash(userId, passwordHash);
+  if (keepRefreshTokenHash) {
+    await query(
+      `UPDATE dbo.refresh_tokens SET revoked_at = SYSUTCDATETIME()
+       WHERE user_id = @userId AND revoked_at IS NULL AND token_hash <> @keep`,
+      { userId, keep: keepRefreshTokenHash }
+    );
+  } else {
+    await revokeAllRefreshTokens(userId);
+  }
 }
 
 export async function approveUser(

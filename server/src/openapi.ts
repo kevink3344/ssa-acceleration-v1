@@ -54,7 +54,7 @@ export function buildOpenApiDocument() {
                     lastName: { type: "string" },
                     email: { type: "string", format: "email" },
                     schoolId: { type: "integer" },
-                    password: { type: "string", description: "12+ chars, letter, number, symbol" }
+                    password: { type: "string", description: "8+ chars, letter, number, symbol" }
                   }
                 }
               }
@@ -144,6 +144,36 @@ export function buildOpenApiDocument() {
       },
       "/api/auth/reset-password": {
         post: { tags: ["Auth"], summary: "Set a new password with a reset token", responses: { "200": { description: "Password updated" }, "400": { description: "Invalid token" } } }
+      },
+      "/api/auth/change-password": {
+        post: {
+          tags: ["Auth"],
+          summary: "Change your own password",
+          description:
+            "Requires the current password. Signs out every other session; the caller's session stays signed in.",
+          security: [{ bearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["currentPassword", "newPassword"],
+                  properties: {
+                    currentPassword: { type: "string" },
+                    newPassword: { type: "string", description: "8+ chars, letter, number, symbol" }
+                  }
+                }
+              }
+            }
+          },
+          responses: {
+            "200": { description: "Password updated" },
+            "401": { description: "Not signed in" },
+            "403": { description: "Viewing as another user" },
+            "422": { description: "Current password incorrect, or new password invalid/unchanged" }
+          }
+        }
       },
       "/api/reports/summary": {
         get: {
@@ -323,7 +353,7 @@ export function buildOpenApiDocument() {
                     email: { type: "string", format: "email" },
                     role: { type: "string", enum: ["ssa_admin", "ssa_staff", "school_staff"] },
                     schoolId: { type: "integer", nullable: true },
-                    password: { type: "string", minLength: 12 }
+                    password: { type: "string", minLength: 8 }
                   }
                 }
               }
@@ -352,6 +382,35 @@ export function buildOpenApiDocument() {
           security: [{ bearerAuth: [] }],
           parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
           responses: { "200": { description: "Rejected" } }
+        }
+      },
+      "/api/users/{id}/reset-password": {
+        post: {
+          tags: ["Admin"],
+          summary: "Reset a user's password (SSA staff)",
+          description:
+            "Sets a new password for any account and signs that user out everywhere. SSA staff and administrators only.",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["password"],
+                  properties: {
+                    password: { type: "string", minLength: 8, description: "8+ chars, letter, number, symbol" }
+                  }
+                }
+              }
+            }
+          },
+          responses: {
+            "200": { description: "Password reset" },
+            "404": { description: "User not found" },
+            "422": { description: "Validation failed" }
+          }
         }
       },
       "/api/users/{id}": {

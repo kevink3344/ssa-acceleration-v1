@@ -67,8 +67,8 @@ export function ResetPasswordPage() {
   const [confirm, setConfirm] = useState("");
   const [touched, setTouched] = useState(false);
 
-  const ruleError = !/^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,}$/.test(password)
-    ? "12+ characters with a letter, number, and symbol"
+  const ruleError = !/^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(password)
+    ? "8+ characters with a letter, number, and symbol"
     : undefined;
   const confirmError = confirm !== password ? "Passwords do not match" : undefined;
 
