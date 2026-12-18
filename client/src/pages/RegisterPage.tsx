@@ -109,7 +109,7 @@ export function RegisterPage() {
         <div>
           <h1>Request access</h1>
           <div className="lede" style={{ marginTop: 4 }}>
-            For school staff. SSA staff accounts are created by an administrator.
+            For school staff. SSA staff accounts are approved by an administrator.
           </div>
         </div>
 

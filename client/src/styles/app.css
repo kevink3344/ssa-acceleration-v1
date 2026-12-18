@@ -277,15 +277,14 @@ html:has(.drawer) {
   width: 34px;
   height: 34px;
   padding: 0;
-  border: 1px solid var(--wcpss-line);
+  border: 0;
   border-radius: var(--wcpss-radius);
-  background: var(--wcpss-bg);
+  background: transparent;
   color: var(--wcpss-primary-text);
   cursor: pointer;
 }
 .side-toggle:hover {
   background: var(--wcpss-tint);
-  border-color: var(--wcpss-primary);
 }
 .side-toggle svg {
   width: 17px;
@@ -843,16 +842,15 @@ html:has(.drawer) {
   width: 34px;
   height: 34px;
   padding: 0;
-  border: 1px solid var(--wcpss-line);
+  border: 0;
   border-radius: var(--wcpss-radius);
-  background: var(--wcpss-bg);
+  background: transparent;
   color: var(--wcpss-primary-text);
   cursor: pointer;
   flex: 0 0 auto;
 }
 .icon-btn:hover {
   background: var(--wcpss-tint);
-  border-color: var(--wcpss-primary);
 }
 .icon-btn svg {
   width: 17px;
