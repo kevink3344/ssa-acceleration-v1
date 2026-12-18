@@ -30,15 +30,6 @@ const CALENDAR_FILTERS = [
   { value: "track4", label: "Track 4" }
 ];
 
-const STATUS_FILTERS = [
-  { value: "", label: "All" },
-  { value: "yes", label: "Qualified" },
-  { value: "pending", label: "Needs review" },
-  { value: "needs-review", label: "Needs Review (unreviewed)" },
-  { value: "flagged", label: "Flagged" },
-  { value: "reviewed", label: "Reviewed" }
-];
-
 export function SubmissionsPage() {
   const { user, isStaff } = useAuth();
   const windows = useWindows();
@@ -269,13 +260,6 @@ export function SubmissionsPage() {
           />
         </div>
         <div className="spacer" style={{ flex: 1 }} />
-        <div className="wcpss-segmented">
-          {STATUS_FILTERS.map((s) => (
-            <button key={s.value} className={status === s.value ? "is-active" : undefined} onClick={() => resetToFirstPage(setStatus)(s.value)}>
-              {s.label}
-            </button>
-          ))}
-        </div>
         <button
           className="wcpss-btn wcpss-btn--ghost"
           onClick={async () => {
