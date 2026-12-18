@@ -15,6 +15,7 @@ import { CollapsibleCard } from "../components/CollapsibleCard.js";
 import { AppearanceSection } from "../components/AppearanceSection.js";
 import { AutoApproveSection } from "../components/AutoApproveSection.js";
 import { PlatformBadgeSection } from "../components/PlatformBadgeSection.js";
+import { NavigationSection } from "../components/NavigationSection.js";
 
 /** ISO timestamp -> value for <input type="datetime-local"> in local time. */
 function toLocalInput(iso: string): string {
@@ -382,6 +383,7 @@ export function SettingsPage() {
         <GoogleFormWebhookSection />
         <PlatformBadgeSection />
         <AppearanceSection />
+        <NavigationSection />
       </div>
     </>
   );

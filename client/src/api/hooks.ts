@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiRequest } from "./client.js";
+import { apiGet, apiRequest } from "./client.js";
 import { getAccessToken, type CurrentUser, type Role } from "../app/AuthContext.js";
 
 export interface School {
@@ -198,7 +198,24 @@ export interface SettingsInfo {
   autoApproveRegistrations: boolean;
   autoApproveUntil: string | null;
   autoApproveActive: boolean;
+  /** Optional sidebar menu items, toggled under Settings → Navigation. */
+  showSchoolMatching: boolean;
+  showBuildPlan: boolean;
   updatedAt: string | null;
+}
+
+export interface NavigationSettings {
+  showSchoolMatching: boolean;
+  showBuildPlan: boolean;
+}
+
+/** Public: which optional sidebar menu items are switched on. */
+export function useNavigationSettings() {
+  return useQuery({
+    queryKey: ["settings", "navigation"],
+    queryFn: ({ signal }) => apiGet<{ navigation: NavigationSettings }>("/api/settings/navigation", signal),
+    staleTime: 60_000
+  });
 }
 
 export function useSettings() {
@@ -218,7 +235,9 @@ export function useUpdateSettings() {
         body,
         token: getAccessToken()
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["settings"] })
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["settings"] });
+    }
   });
 }
 

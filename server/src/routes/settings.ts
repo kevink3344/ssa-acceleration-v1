@@ -68,6 +68,26 @@ const SETTINGS: SettingDef[] = [
 const DEFAULT_SAMPLE_PAYLOAD = '{"studentId":"4196783473"}';
 const KEYS_SQL = SETTINGS.map((s) => `'${s.key}'`).join(", ");
 const AUTO_APPROVE_KEYS_SQL = `'auto_approve_registrations', 'auto_approve_until'`;
+const NAV_KEYS_SQL = `'nav_show_school_matching', 'nav_show_build_plan'`;
+
+/** Sidebar menu items an administrator can show or hide under Settings. */
+export type NavToggleKey = "showSchoolMatching" | "showBuildPlan";
+
+const NAV_TOGGLES: Array<{ apiKey: NavToggleKey; settingKey: string }> = [
+  { apiKey: "showSchoolMatching", settingKey: "nav_show_school_matching" },
+  { apiKey: "showBuildPlan", settingKey: "nav_show_build_plan" }
+];
+
+async function readNavToggles(): Promise<Record<NavToggleKey, boolean>> {
+  const rows = await query<{ setting_key: string; setting_value: string | null }>(
+    `SELECT setting_key, setting_value FROM dbo.settings WHERE setting_key IN (${NAV_KEYS_SQL})`
+  );
+  const map: Record<string, string | null> = {};
+  for (const row of rows.recordset) map[row.setting_key] = row.setting_value;
+  const result = {} as Record<NavToggleKey, boolean>;
+  for (const toggle of NAV_TOGGLES) result[toggle.apiKey] = map[toggle.settingKey] === "1";
+  return result;
+}
 
 function def(key: string): SettingDef {
   const found = SETTINGS.find((s) => s.key === key);
@@ -142,6 +162,8 @@ const updateSchema = z
     studentIdAuthHeader: z.string().trim().max(100).optional(),
     studentIdAuthValue: z.string().max(2000).optional(),
     autoApproveRegistrations: z.boolean().optional(),
+    showSchoolMatching: z.boolean().optional(),
+    showBuildPlan: z.boolean().optional(),
     autoApproveUntil: z
       .string()
       .trim()
@@ -167,6 +189,20 @@ async function upsert(key: string, value: string | null, userId: number): Promis
   );
 }
 
+/**
+ * PUBLIC: GET /api/settings/navigation
+ *
+ * Which optional sidebar menu items are switched on. The sidebar renders for
+ * every signed-in user, so this read is public; it exposes only two booleans.
+ */
+settingsRouter.get("/navigation", async (_req, res, next) => {
+  try {
+    res.json({ navigation: await readNavToggles() });
+  } catch (err) {
+    next(err);
+  }
+});
+
 settingsRouter.use(requireAuth, requireRole("ssa_admin", "ssa_staff"));
 
 // GET /api/settings — every admin setting, secrets redacted
@@ -174,12 +210,14 @@ settingsRouter.get("/", async (_req, res, next) => {
   try {
     const map = await readSettings();
     const autoApprove = await readAutoApprove();
+    const navigation = await readNavToggles();
     res.json({
       settings: {
         ...toApi(map),
         autoApproveRegistrations: autoApprove.enabled,
         autoApproveUntil: autoApprove.until,
         autoApproveActive: autoApprove.active,
+        ...navigation,
         updatedAt: await lastUpdated()
       }
     });
@@ -224,6 +262,7 @@ settingsRouter.put("/", validateBody(updateSchema), async (req, res, next) => {
     const body = req.body as z.infer<typeof updateSchema>;
     const before = toApi(await readSettings());
     const beforeAuto = await readAutoApprove();
+    const beforeNav = await readNavToggles();
     const userId = req.auth!.userId;
 
     if (body.studentIdWebhookUrl !== undefined) {
@@ -249,9 +288,15 @@ settingsRouter.put("/", validateBody(updateSchema), async (req, res, next) => {
       const value = body.autoApproveUntil ? new Date(body.autoApproveUntil).toISOString() : null;
       await upsert("auto_approve_until", value, userId);
     }
+    for (const toggle of NAV_TOGGLES) {
+      if (body[toggle.apiKey] !== undefined) {
+        await upsert(toggle.settingKey, body[toggle.apiKey] ? "1" : "0", userId);
+      }
+    }
 
     const after = toApi(await readSettings());
     const afterAuto = await readAutoApprove();
+    const afterNav = await readNavToggles();
     await audit(
       {
         actorUserId: userId,
@@ -280,12 +325,28 @@ settingsRouter.put("/", validateBody(updateSchema), async (req, res, next) => {
         (err) => logger.error({ err }, "Audit write failed for auto-approve settings update")
       );
     }
+    if (body.showSchoolMatching !== undefined || body.showBuildPlan !== undefined) {
+      await audit(
+        {
+          actorUserId: userId,
+          actorLabel: req.auth!.email,
+          action: "settings.navigation_updated",
+          entityType: "settings",
+          entityId: "navigation",
+          before: beforeNav,
+          after: afterNav,
+          ip: clientIp(req)
+        },
+        (err) => logger.error({ err }, "Audit write failed for navigation settings update")
+      );
+    }
     res.json({
       settings: {
         ...after,
         autoApproveRegistrations: afterAuto.enabled,
         autoApproveUntil: afterAuto.until,
         autoApproveActive: afterAuto.active,
+        ...afterNav,
         updatedAt: await lastUpdated()
       }
     });

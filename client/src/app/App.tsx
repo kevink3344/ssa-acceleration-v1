@@ -5,7 +5,6 @@ import { NotFoundPage } from "../pages/NotFoundPage.js";
 import { SignInPage } from "../pages/SignInPage.js";
 import { RegisterPage } from "../pages/RegisterPage.js";
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "../pages/PasswordPages.js";
-import { ApprovalsPage } from "../pages/ApprovalsPage.js";
 import { SettingsPage } from "../pages/SettingsPage.js";
 import { SubmissionsPage } from "../pages/SubmissionsPage.js";
 import { AddSubmissionPage } from "../pages/AddSubmissionPage.js";
@@ -39,7 +38,6 @@ export function App() {
             <Route path="reports" element={<ReportsPage />} />
             <Route path="notifications" element={<NotificationsPage />} />
             <Route element={<RequireSsa />}>
-              <Route path="approvals" element={<ApprovalsPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="webhook-log" element={<WebhookLogPage />} />
               <Route path="school-matching" element={<SchoolMatchingPage />} />
