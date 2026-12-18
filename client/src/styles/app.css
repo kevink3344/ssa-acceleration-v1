@@ -1872,21 +1872,6 @@ html:has(.drawer) {
   width: auto;
   flex: 0 0 auto;
 }
-.drawer__review-btn.is-reviewed {
-  background: var(--wcpss-filled-bg);
-  color: var(--wcpss-filled-fg);
-  border-color: #cfe2f0;
-}
-.drawer__review-btn.is-reviewed:hover {
-  background: var(--wcpss-tint);
-  color: var(--wcpss-primary-strong);
-}
-.drawer__review-meta {
-  font-size: 11px;
-  color: var(--wcpss-muted);
-  padding-left: 2px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .drawer {
     animation: none;

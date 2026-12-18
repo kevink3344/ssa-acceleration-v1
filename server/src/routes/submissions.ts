@@ -14,6 +14,8 @@ import {
   recordDeletedLabel,
   recordEditedLabel,
   recordRestoredLabel,
+  recordReviewedLabel,
+  recordUnreviewedLabel,
   studentIdCheckLabel
 } from "../services/activity.js";
 import {
@@ -1429,6 +1431,12 @@ submissionsRouter.patch("/:id", async (req, res, next) => {
     // Dedicated audit entries so the Audit Trail shows who acknowledged a
     // flagged record (and who took the acknowledgment back).
     if (body["reviewed"] !== undefined && after.reviewed_at !== before.reviewed_at) {
+      const reviewerLabel = `${auth.firstName} ${auth.lastName}`.trim() || auth.email;
+      await recordActivityEvent({
+        submissionId: before.id,
+        eventType: body["reviewed"] ? "record_reviewed" : "record_unreviewed",
+        body: body["reviewed"] ? recordReviewedLabel(reviewerLabel) : recordUnreviewedLabel(reviewerLabel)
+      });
       await audit(
         {
           actorUserId: auth.userId,

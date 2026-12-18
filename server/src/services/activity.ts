@@ -6,7 +6,9 @@ export type ActivityEventType =
   | "student_id_checked"
   | "record_edited"
   | "record_deleted"
-  | "record_restored";
+  | "record_restored"
+  | "record_reviewed"
+  | "record_unreviewed";
 
 export interface ActivityEvent {
   submissionId: number;
@@ -60,6 +62,18 @@ export function recordDeletedLabel(actorLabel: string, reason?: string | null): 
 /** Human label for a record restored from the Recycle Bin. */
 export function recordRestoredLabel(actorLabel: string): string {
   return actorLabel ? `Restored from Recycle Bin by ${actorLabel}` : "Restored from Recycle Bin";
+}
+
+/** Human label for a submission marked as reviewed. */
+export function recordReviewedLabel(actorLabel: string): string {
+  const who = actorLabel ? ` by ${actorLabel}` : "";
+  return `Marked as reviewed${who}`;
+}
+
+/** Human label for a submission whose reviewed acknowledgment was taken back. */
+export function recordUnreviewedLabel(actorLabel: string): string {
+  const who = actorLabel ? ` by ${actorLabel}` : "";
+  return `Marked as not reviewed${who}`;
 }
 
 /** Human label for the Student ID check result. */

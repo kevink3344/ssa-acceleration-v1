@@ -45,6 +45,8 @@ vi.mock("../services/notifications.js", () => ({ notifySchoolStaff: vi.fn() }));
 vi.mock("../services/activity.js", () => ({
   recordActivityEvent: vi.fn(),
   recordEditedLabel: (changes: string[]) => changes.join("; "),
+  recordReviewedLabel: (actor: string) => `Marked as reviewed by ${actor}`,
+  recordUnreviewedLabel: (actor: string) => `Marked as not reviewed by ${actor}`,
   studentIdCheckLabel: () => ""
 }));
 vi.mock("../services/windows.js", async () => {
@@ -54,6 +56,7 @@ vi.mock("../services/windows.js", async () => {
 vi.mock("../services/duplicates.js", () => ({ findDuplicate: vi.fn(async () => null) }));
 
 import { submissionsRouter } from "./submissions.js";
+import { recordActivityEvent } from "../services/activity.js";
 import { errorHandler, notFoundHandler } from "../middleware/errors.js";
 
 function makeApp() {
@@ -155,6 +158,12 @@ describe("PATCH /api/submissions/:id reviewed toggle", () => {
       expect.objectContaining({ action: "submission.reviewed", entityId: 5 }),
       expect.any(Function)
     );
+    // Activity history entry with the reviewer's name.
+    expect(recordActivityEvent).toHaveBeenCalledWith({
+      submissionId: 5,
+      eventType: "record_reviewed",
+      body: "Marked as reviewed by Test Staff"
+    });
   });
 
   it("clears the reviewed state when reviewed is false", async () => {
@@ -184,6 +193,11 @@ describe("PATCH /api/submissions/:id reviewed toggle", () => {
       expect.objectContaining({ action: "submission.unreviewed", entityId: 5 }),
       expect.any(Function)
     );
+    expect(recordActivityEvent).toHaveBeenCalledWith({
+      submissionId: 5,
+      eventType: "record_unreviewed",
+      body: "Marked as not reviewed by Test Staff"
+    });
   });
 
   it("clears the acknowledgment when the flag reason changes (school match fixed)", async () => {

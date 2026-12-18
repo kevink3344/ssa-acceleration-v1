@@ -91,7 +91,15 @@ export interface SubmissionComment {
   userId: number | null;
   author: string;
   body: string;
-  eventType: "comment" | "record_added" | "student_id_checked" | "record_edited" | "record_deleted" | "record_restored";
+  eventType:
+    | "comment"
+    | "record_added"
+    | "student_id_checked"
+    | "record_edited"
+    | "record_deleted"
+    | "record_restored"
+    | "record_reviewed"
+    | "record_unreviewed";
   createdAt: string;
 }
 

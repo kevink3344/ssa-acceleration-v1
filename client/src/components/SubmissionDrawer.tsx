@@ -706,7 +706,11 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                     ) : (
                       <div className="tl-item tl-item--event" key={c.id}>
                         <div className="tl-dot tl-dot--event" aria-hidden="true">
-                          {c.eventType === "student_id_checked" ? "✓" : c.eventType === "record_edited" ? "✎" : "+"}
+                          {c.eventType === "student_id_checked" || c.eventType === "record_reviewed" || c.eventType === "record_unreviewed"
+                            ? "✓"
+                            : c.eventType === "record_edited"
+                              ? "✎"
+                              : "+"}
                         </div>
                         <div className="tl-body">
                           <div className="tl-meta">{formatDateTime(c.createdAt)}</div>
@@ -747,11 +751,7 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
             <div className="drawer__review">
               <button
                 type="button"
-                className={
-                  submission.reviewedAt
-                    ? "wcpss-btn wcpss-btn--ghost drawer__review-btn is-reviewed"
-                    : "wcpss-btn wcpss-btn--ghost drawer__review-btn"
-                }
+                className="wcpss-btn wcpss-btn--ghost drawer__review-btn"
                 onClick={() => void toggleReviewed()}
                 disabled={reviewBusy || !submission}
                 aria-pressed={Boolean(submission.reviewedAt)}
@@ -761,14 +761,8 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                     : "Mark this record as reviewed so it stops counting toward Needs Review"
                 }
               >
-                {submission.reviewedAt ? "Reviewed" : "Mark as reviewed"}
+                {submission.reviewedAt ? "Mark as unreviewed" : "Mark as reviewed"}
               </button>
-              {submission.reviewedAt && (
-                <span className="drawer__review-meta">
-                  {submission.reviewedByName ? `${submission.reviewedByName} · ` : ""}
-                  {formatDateTime(submission.reviewedAt)}
-                </span>
-              )}
             </div>
           )}
           <button className="wcpss-btn wcpss-btn--ghost" onClick={onClose}>
