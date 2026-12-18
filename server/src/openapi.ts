@@ -153,6 +153,14 @@ export function buildOpenApiDocument() {
           responses: { "200": { description: "Summary" } }
         }
       },
+      "/api/reports/by-calendar": {
+        get: {
+          tags: ["Reports"],
+          summary: "Requests split by calendar type",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "Calendar type counts" } }
+        }
+      },
       "/api/reports/by-week": {
         get: {
           tags: ["Reports"],

@@ -204,6 +204,7 @@ export function useUpdateSubmission() {
     onSuccess: (_data, variables) => {
       qc.invalidateQueries({ queryKey: ["submissions"] });
       qc.invalidateQueries({ queryKey: ["submission", variables.id] });
+      qc.invalidateQueries({ queryKey: ["reports"] });
     }
   });
 }

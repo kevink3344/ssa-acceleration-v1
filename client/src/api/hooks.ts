@@ -620,6 +620,22 @@ export function useReportSummary(filters: ReportFilters = {}) {
   });
 }
 
+export interface ReportCalendar {
+  calendarType: string;
+  total: number;
+}
+
+export function useReportByCalendar(filters: ReportFilters = {}) {
+  return useQuery({
+    queryKey: ["reports", "by-calendar", filters],
+    queryFn: ({ signal }) =>
+      apiRequest<{ calendars: ReportCalendar[] }>(`/api/reports/by-calendar${reportQuery(filters)}`, {
+        signal,
+        token: getAccessToken()
+      })
+  });
+}
+
 export function useReportByWeek(filters: ReportFilters = {}) {
   return useQuery({
     queryKey: ["reports", "by-week", filters],

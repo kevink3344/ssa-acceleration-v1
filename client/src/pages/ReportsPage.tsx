@@ -16,7 +16,7 @@ import {
 import { useAuth } from "../app/AuthContext.js";
 import { useWindows } from "../api/hooks.js";
 import { useSubmissionYears } from "../api/submissions.js";
-import { useReportBySchool, useReportByWeek, useReportSummary } from "../api/hooks.js";
+import { useReportByCalendar, useReportBySchool, useReportByWeek, useReportSummary } from "../api/hooks.js";
 import { FormAlert } from "../components/AuthLayout.js";
 
 const CALENDAR_FILTERS = [
@@ -30,6 +30,8 @@ const OUTCOME_COLORS = {
   notQualified: "#df6d1c",
   awaiting: "#7b8794"
 };
+
+const CALENDAR_PALETTE = ["#165788", "#df6d1c", "#7b8794", "#2e8b57", "#8e5ea2", "#c9a227", "#3b7ea1"];
 
 function formatWeek(iso: string): string {
   const d = new Date(iso);
@@ -56,6 +58,7 @@ export function ReportsPage() {
 
   const summary = useReportSummary(filters);
   const byWeek = useReportByWeek(filters);
+  const byCalendar = useReportByCalendar(filters);
   const bySchool = useReportBySchool(filters, 10, isStaff);
 
   const weeks = useMemo(
@@ -78,8 +81,20 @@ export function ReportsPage() {
     ].filter((o) => o.value > 0);
   }, [summary.data]);
 
+  const calendars = useMemo(
+    () =>
+      (byCalendar.data?.calendars ?? [])
+        .filter((c) => c.total > 0)
+        .map((c, i) => ({
+          name: c.calendarType,
+          value: c.total,
+          color: CALENDAR_PALETTE[i % CALENDAR_PALETTE.length]
+        })),
+    [byCalendar.data]
+  );
+
   const maxSchool = Math.max(1, ...(bySchool.data?.schools ?? []).map((s) => s.total));
-  const error = summary.error ?? byWeek.error ?? bySchool.error;
+  const error = summary.error ?? byWeek.error ?? byCalendar.error ?? bySchool.error;
 
   return (
     <>
@@ -228,6 +243,44 @@ export function ReportsPage() {
               <i style={{ background: OUTCOME_COLORS.awaiting }} /> Pending review{" "}
               <b>{summary.data?.awaiting.toLocaleString() ?? "—"}</b>
             </div>
+          </div>
+        </div>
+
+        <div className="wcpss-card">
+          <div className="wcpss-card__head">
+            <div>
+              <div className="wcpss-card__title">Calendar type</div>
+              <div className="wcpss-card__sub">All submissions in the selected view</div>
+            </div>
+          </div>
+          <div style={{ display: "grid", placeItems: "center", padding: "14px 0 0" }}>
+            {calendars.length === 0 ? (
+              <div className="wcpss-muted" style={{ padding: "40px 0" }}>
+                No calendar data yet.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height={220}>
+                <PieChart>
+                  <Pie data={calendars} dataKey="value" nameKey="name" innerRadius={55} outerRadius={85} paddingAngle={2}>
+                    {calendars.map((c) => (
+                      <Cell key={c.name} fill={c.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+          <div className="donut-legend">
+            {calendars.length === 0 ? (
+              <div className="wcpss-muted">No calendar data yet.</div>
+            ) : (
+              calendars.map((c) => (
+                <div key={c.name}>
+                  <i style={{ background: c.color }} /> {c.name} <b>{c.value.toLocaleString()}</b>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>

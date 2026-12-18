@@ -109,6 +109,32 @@ reportsRouter.get("/summary", async (req, res, next) => {
 });
 
 // ---------------------------------------------------------------------------
+// GET /api/reports/by-calendar — request counts per calendar type
+// ---------------------------------------------------------------------------
+reportsRouter.get("/by-calendar", async (req, res, next) => {
+  try {
+    const { clause, params } = buildScope(req);
+    const result = await query<{ calendar_type: string; total: number }>(
+      `
+      SELECT s.calendar_type, COUNT(*) AS total
+      FROM dbo.submissions s WHERE ${clause}
+      GROUP BY s.calendar_type
+      ORDER BY COUNT(*) DESC, s.calendar_type ASC
+      `,
+      params
+    );
+    res.json({
+      calendars: result.recordset.map((r) => ({
+        calendarType: r.calendar_type,
+        total: r.total ?? 0
+      }))
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------------------------------------------------------------------------
 // GET /api/reports/by-week — requests per week, split Math vs ELA
 // ---------------------------------------------------------------------------
 reportsRouter.get("/by-week", async (req, res, next) => {
