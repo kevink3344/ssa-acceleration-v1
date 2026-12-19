@@ -1701,50 +1701,15 @@ html:has(.drawer) {
   justify-self: start;
 }
 
-/* ---- Share modal -------------------------------------------------------- */
-.share-modal {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: min(560px, 92vw);
-  max-height: 88vh;
-  display: flex;
-  flex-direction: column;
-  background: var(--wcpss-surface);
-  border: 1px solid var(--wcpss-line-soft);
-  border-radius: var(--wcpss-radius);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
-  z-index: 60;
-}
-.share-modal__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--wcpss-line-soft);
-}
-.share-modal__title {
-  font-size: 17px;
-  margin: 0 0 2px;
-}
-.share-modal__body {
-  padding: 16px 20px;
-  overflow-y: auto;
-  display: grid;
+/* ---- Share drawer (slides in from the right, like the detail drawer) ---- */
+.share-drawer .drawer__body {
   /* minmax(0, 1fr) lets the children shrink below their min-content width
-     (the long share link) so the modal never overflows on narrow screens. */
+     (the long share link) so the panel never overflows on narrow screens. */
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
 }
-.share-modal__foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--wcpss-line-soft);
-  background: var(--wcpss-surface);
+.share-drawer .drawer__head h2 {
+  font-size: 17px;
+  margin: 0;
 }
 .share-preview {
   border: 1px dashed var(--wcpss-line);
@@ -2236,29 +2201,6 @@ html:has(.drawer) {
   }
   .drawer__resizer {
     display: none;
-  }
-
-  /* Share modal: full-width sheet on phones (edge to edge). */
-  .share-modal {
-    left: 0;
-    right: 0;
-    transform: translateY(-50%);
-    width: auto;
-    max-width: none;
-    max-height: calc(100vh - 24px);
-    border-left: 0;
-    border-right: 0;
-    border-radius: 0;
-  }
-  .share-modal__head,
-  .share-modal__body,
-  .share-modal__foot {
-    padding-left: 14px;
-    padding-right: 14px;
-  }
-  .share-modal__foot .wcpss-btn {
-    flex: 1 1 auto;
-    justify-content: center;
   }
 
   /* Notifications panel: centre it in the viewport on mobile instead of

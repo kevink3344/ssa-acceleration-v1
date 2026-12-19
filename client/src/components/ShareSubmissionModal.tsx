@@ -91,21 +91,33 @@ export function ShareSubmissionModal({ submission, onClose, onShared }: Props) {
   return (
     <>
       <div className="scrim is-open" onClick={onClose} aria-hidden="true" />
-      <div className="share-modal" role="dialog" aria-modal="true" aria-label="Share submission">
-        <div className="share-modal__head">
-          <div>
-            <h2 className="share-modal__title">Share submission</h2>
-            <div className="wcpss-muted" style={{ fontSize: 12.5 }}>
-              {submission.studentFirstName} {submission.studentLastName} · {submission.publicId} ·{" "}
-              {submission.schoolName ?? submission.schoolNameRaw}
-            </div>
+      <aside
+        className="drawer share-drawer"
+        style={{ "--drawer-width": "480px" } as React.CSSProperties}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Share submission"
+      >
+        <div className="drawer__head">
+          <div className="wcpss-row">
+            <h2>Share submission</h2>
+            <button
+              type="button"
+              className="drawer__close"
+              onClick={onClose}
+              aria-label="Close share dialog"
+              title="Close (Esc)"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
           </div>
-          <button type="button" className="drawer__close" onClick={onClose} aria-label="Close share dialog" title="Close (Esc)">
-            <X size={18} aria-hidden="true" />
-          </button>
+          <div className="wcpss-muted" style={{ fontSize: 12.5, marginTop: 4 }}>
+            {submission.studentFirstName} {submission.studentLastName} · {submission.publicId} ·{" "}
+            {submission.schoolName ?? submission.schoolNameRaw}
+          </div>
         </div>
 
-        <div className="share-modal__body">
+        <div className="drawer__body drawer__body--top">
           <div className="share-preview" aria-label="Message preview">
             <div className="share-preview__label">Message preview</div>
             <div className="share-preview__title">Submission shared with you</div>
@@ -182,7 +194,7 @@ export function ShareSubmissionModal({ submission, onClose, onShared }: Props) {
           {error && <FormAlert tone="error">{error}</FormAlert>}
         </div>
 
-        <div className="share-modal__foot">
+        <div className="drawer__foot">
           <button type="button" className="wcpss-btn wcpss-btn--ghost" onClick={onClose}>
             Cancel
           </button>
@@ -195,7 +207,7 @@ export function ShareSubmissionModal({ submission, onClose, onShared }: Props) {
             {share.isPending ? "Sending…" : selected.length > 0 ? `Send to ${selected.length}` : "Send"}
           </button>
         </div>
-      </div>
+      </aside>
     </>
   );
 }
