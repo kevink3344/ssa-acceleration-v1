@@ -29,6 +29,7 @@ import { webhookRouter } from "./routes/webhook.js";
 import { webhookEventsRouter } from "./routes/webhook-events.js";
 import { notificationsRouter } from "./routes/notifications.js";
 import { windowsRouter } from "./routes/windows.js";
+import { exceptionWindowsRouter } from "./routes/exception-windows.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -78,6 +79,7 @@ export function createApp(): Express {
   app.use("/api/auth", authRouter);
   app.use("/api/schools", schoolsRouter);
   app.use("/api/school-match", schoolMatchRouter);
+  app.use("/api/windows/exceptions", exceptionWindowsRouter);
   app.use("/api/windows", windowsRouter);
   app.use("/api/users", usersRouter);
   app.use("/api/settings/student-id-webhooks", webhooksRouter);

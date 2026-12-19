@@ -21,6 +21,15 @@ export function useSchools() {
   });
 }
 
+export interface WindowRangeInfo {
+  id: number;
+  name: string;
+  calendarTypes: string[];
+  opensAt: string;
+  closesAt: string;
+  isActive: boolean;
+}
+
 export interface WindowInfo {
   id: number;
   schoolYear: string;
@@ -33,7 +42,21 @@ export interface WindowInfo {
   status: "open" | "upcoming" | "closed";
   notes: string | null;
   updatedAt: string;
+  ranges: WindowRangeInfo[];
 }
+
+/** Known calendar types offered in the window range picker. */
+export const CALENDAR_TYPE_OPTIONS = [
+  "Traditional",
+  "Modified",
+  "Early College",
+  "Year Round",
+  "Track 1",
+  "Track 2",
+  "Track 3",
+  "Track 4",
+  "Leadership"
+] as const;
 
 export function useWindows(enabled = true) {
   return useQuery({
@@ -899,17 +922,17 @@ export function useRequeueUnresolved() {
   });
 }
 
+export interface WindowRangeInput {
+  name: string;
+  calendarTypes: string[];
+  opensAt: string;
+  closesAt: string;
+}
+
 export function useCreateWindow() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: {
-      schoolYear: string;
-      standardOpens: string;
-      standardCloses: string;
-      track4Opens: string;
-      track4Closes: string;
-      notes?: string;
-    }) =>
+    mutationFn: (body: { schoolYear: string; notes?: string; ranges: WindowRangeInput[] }) =>
       apiRequest("/api/windows", { method: "POST", body, token: getAccessToken() }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["windows"] })
   });
@@ -930,6 +953,81 @@ export function useActivateWindow() {
     mutationFn: (id: number) =>
       apiRequest(`/api/windows/${id}/activate`, { method: "POST", body: {}, token: getAccessToken() }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["windows"] })
+  });
+}
+
+export function useAddWindowRange() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ windowId, body }: { windowId: number; body: WindowRangeInput }) =>
+      apiRequest(`/api/windows/${windowId}/ranges`, { method: "POST", body, token: getAccessToken() }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["windows"] })
+  });
+}
+
+export function useUpdateWindowRange() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      rangeId,
+      body
+    }: {
+      rangeId: number;
+      body: Partial<WindowRangeInput> & { isActive?: boolean };
+    }) =>
+      apiRequest(`/api/windows/ranges/${rangeId}`, { method: "PATCH", body, token: getAccessToken() }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["windows"] })
+  });
+}
+
+export function useDeleteWindowRange() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (rangeId: number) =>
+      apiRequest(`/api/windows/ranges/${rangeId}`, { method: "DELETE", token: getAccessToken() }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["windows"] })
+  });
+}
+
+export interface ExceptionWindowInfo {
+  id: number;
+  name: string;
+  schoolYear: string;
+  opensAt: string;
+  closesAt: string;
+  isActive: boolean;
+  status: "open" | "upcoming" | "closed";
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export function useExceptionWindows(schoolYear?: string) {
+  return useQuery({
+    queryKey: ["exception-windows", schoolYear ?? "all"],
+    queryFn: ({ signal }) =>
+      apiRequest<{ exceptions: ExceptionWindowInfo[] }>(
+        `/api/windows/exceptions${schoolYear ? `?schoolYear=${encodeURIComponent(schoolYear)}` : ""}`,
+        { signal, token: getAccessToken() }
+      )
+  });
+}
+
+export function useCreateExceptionWindow() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { name: string; schoolYear: string; opensAt: string; closesAt: string; notes?: string }) =>
+      apiRequest("/api/windows/exceptions", { method: "POST", body, token: getAccessToken() }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["exception-windows"] })
+  });
+}
+
+export function useUpdateExceptionWindow() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: Record<string, string | boolean | null> }) =>
+      apiRequest(`/api/windows/exceptions/${id}`, { method: "PATCH", body, token: getAccessToken() }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["exception-windows"] })
   });
 }
 

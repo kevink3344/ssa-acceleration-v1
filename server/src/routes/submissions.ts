@@ -27,7 +27,7 @@ import {
   ssaStaffUpdateSchema,
   type ManualSubmission
 } from "../services/submission-schemas.js";
-import { calendarGroup, windowForYear } from "../services/windows.js";
+import { activeExceptionWindows, calendarGroup, windowForYear, windowRangesForYear } from "../services/windows.js";
 import { findDuplicate } from "../services/duplicates.js";
 import { deriveEditEffects } from "../services/submission-edit.js";
 import { canAccessSchool } from "../services/submission-scope.js";
@@ -66,6 +66,10 @@ interface SubmissionRow {
   is_duplicate: boolean;
   duplicate_of_id: number | null;
   window_status: string;
+  exception_window_id: number | null;
+  exception_window_name: string | null;
+  window_range_id: number | null;
+  window_range_name: string | null;
   received_at: Date;
   source: string;
   score: number | null;
@@ -91,7 +95,40 @@ interface SubmissionRow {
 const SELECT_SUBMISSION = `
   SELECT s.*, sc.name AS school_name,
          CASE WHEN u.id IS NULL THEN NULL ELSE u.first_name + ' ' + u.last_name END AS reviewed_by_name,
-         CASE WHEN du.id IS NULL THEN NULL ELSE du.first_name + ' ' + du.last_name END AS deleted_by_name
+         CASE WHEN du.id IS NULL THEN NULL ELSE du.first_name + ' ' + du.last_name END AS deleted_by_name,
+         ew.name AS exception_window_name,
+         wr.name AS window_range_name
+  FROM dbo.submissions s
+  LEFT JOIN dbo.schools sc ON sc.id = s.school_id
+  LEFT JOIN dbo.users u ON u.id = s.reviewed_by_user_id
+  LEFT JOIN dbo.users du ON du.id = s.deleted_by_user_id
+  LEFT JOIN dbo.exception_windows ew ON ew.id = s.exception_window_id
+  LEFT JOIN dbo.submission_window_ranges wr ON wr.id = s.window_range_id
+`;
+
+/** Column list used when the window_ranges migration (024) has not run yet. */
+const SELECT_SUBMISSION_WITHOUT_RANGE = `
+  SELECT s.*, sc.name AS school_name,
+         CASE WHEN u.id IS NULL THEN NULL ELSE u.first_name + ' ' + u.last_name END AS reviewed_by_name,
+         CASE WHEN du.id IS NULL THEN NULL ELSE du.first_name + ' ' + du.last_name END AS deleted_by_name,
+         ew.name AS exception_window_name,
+         CAST(NULL AS INT) AS window_range_id,
+         CAST(NULL AS NVARCHAR(80)) AS window_range_name
+  FROM dbo.submissions s
+  LEFT JOIN dbo.schools sc ON sc.id = s.school_id
+  LEFT JOIN dbo.users u ON u.id = s.reviewed_by_user_id
+  LEFT JOIN dbo.users du ON du.id = s.deleted_by_user_id
+  LEFT JOIN dbo.exception_windows ew ON ew.id = s.exception_window_id
+`;
+
+/** Column list used when the exception_windows migration (022) has not run yet. */
+const SELECT_SUBMISSION_WITHOUT_EXCEPTION = `
+  SELECT s.*, sc.name AS school_name,
+         CASE WHEN u.id IS NULL THEN NULL ELSE u.first_name + ' ' + u.last_name END AS reviewed_by_name,
+         CASE WHEN du.id IS NULL THEN NULL ELSE du.first_name + ' ' + du.last_name END AS deleted_by_name,
+         CAST(NULL AS INT) AS exception_window_id,
+         CAST(NULL AS NVARCHAR(120)) AS exception_window_name,
+         CAST(NULL AS NVARCHAR(80)) AS window_range_name
   FROM dbo.submissions s
   LEFT JOIN dbo.schools sc ON sc.id = s.school_id
   LEFT JOIN dbo.users u ON u.id = s.reviewed_by_user_id
@@ -104,9 +141,12 @@ const SELECT_SUBMISSION_WITHOUT_REVIEW = `
          CAST(NULL AS DATETIME2(3)) AS reviewed_at,
          CAST(NULL AS INT) AS reviewed_by_user_id,
          CAST(NULL AS NVARCHAR(200)) AS reviewed_by_name,
-         CAST(NULL AS NVARCHAR(200)) AS deleted_by_name
+         CAST(NULL AS NVARCHAR(200)) AS deleted_by_name,
+         ew.name AS exception_window_name,
+         CAST(NULL AS NVARCHAR(80)) AS window_range_name
   FROM dbo.submissions s
   LEFT JOIN dbo.schools sc ON sc.id = s.school_id
+  LEFT JOIN dbo.exception_windows ew ON ew.id = s.exception_window_id
 `;
 
 /**
@@ -118,10 +158,13 @@ const SELECT_SUBMISSION_WITHOUT_RECYCLE = `
          CASE WHEN u.id IS NULL THEN NULL ELSE u.first_name + ' ' + u.last_name END AS reviewed_by_name,
          CAST(NULL AS INT) AS deleted_by_user_id,
          CAST(NULL AS NVARCHAR(200)) AS deleted_by_name,
-         CAST(NULL AS NVARCHAR(300)) AS delete_reason
+         CAST(NULL AS NVARCHAR(300)) AS delete_reason,
+         ew.name AS exception_window_name,
+         CAST(NULL AS NVARCHAR(80)) AS window_range_name
   FROM dbo.submissions s
   LEFT JOIN dbo.schools sc ON sc.id = s.school_id
   LEFT JOIN dbo.users u ON u.id = s.reviewed_by_user_id
+  LEFT JOIN dbo.exception_windows ew ON ew.id = s.exception_window_id
 `;
 
 /**
@@ -135,7 +178,53 @@ const SELECT_SUBMISSION_WITHOUT_REVIEW_OR_RECYCLE = `
          CAST(NULL AS NVARCHAR(200)) AS reviewed_by_name,
          CAST(NULL AS INT) AS deleted_by_user_id,
          CAST(NULL AS NVARCHAR(200)) AS deleted_by_name,
-         CAST(NULL AS NVARCHAR(300)) AS delete_reason
+         CAST(NULL AS NVARCHAR(300)) AS delete_reason,
+         ew.name AS exception_window_name,
+         CAST(NULL AS NVARCHAR(80)) AS window_range_name
+  FROM dbo.submissions s
+  LEFT JOIN dbo.schools sc ON sc.id = s.school_id
+  LEFT JOIN dbo.exception_windows ew ON ew.id = s.exception_window_id
+`;
+
+/** Column list used when the exception_windows migration (022) has not run yet. */
+const SELECT_SUBMISSION_WITHOUT_RECYCLE_OR_EXCEPTION = `
+  SELECT s.*, sc.name AS school_name,
+         CASE WHEN u.id IS NULL THEN NULL ELSE u.first_name + ' ' + u.last_name END AS reviewed_by_name,
+         CAST(NULL AS INT) AS deleted_by_user_id,
+         CAST(NULL AS NVARCHAR(200)) AS deleted_by_name,
+         CAST(NULL AS NVARCHAR(300)) AS delete_reason,
+         CAST(NULL AS INT) AS exception_window_id,
+         CAST(NULL AS NVARCHAR(120)) AS exception_window_name,
+         CAST(NULL AS NVARCHAR(80)) AS window_range_name
+  FROM dbo.submissions s
+  LEFT JOIN dbo.schools sc ON sc.id = s.school_id
+  LEFT JOIN dbo.users u ON u.id = s.reviewed_by_user_id
+`;
+
+const SELECT_SUBMISSION_WITHOUT_REVIEW_OR_EXCEPTION = `
+  SELECT s.*, sc.name AS school_name,
+         CAST(NULL AS DATETIME2(3)) AS reviewed_at,
+         CAST(NULL AS INT) AS reviewed_by_user_id,
+         CAST(NULL AS NVARCHAR(200)) AS reviewed_by_name,
+         CAST(NULL AS NVARCHAR(200)) AS deleted_by_name,
+         CAST(NULL AS INT) AS exception_window_id,
+         CAST(NULL AS NVARCHAR(120)) AS exception_window_name,
+         CAST(NULL AS NVARCHAR(80)) AS window_range_name
+  FROM dbo.submissions s
+  LEFT JOIN dbo.schools sc ON sc.id = s.school_id
+`;
+
+const SELECT_SUBMISSION_WITHOUT_ALL = `
+  SELECT s.*, sc.name AS school_name,
+         CAST(NULL AS DATETIME2(3)) AS reviewed_at,
+         CAST(NULL AS INT) AS reviewed_by_user_id,
+         CAST(NULL AS NVARCHAR(200)) AS reviewed_by_name,
+         CAST(NULL AS INT) AS deleted_by_user_id,
+         CAST(NULL AS NVARCHAR(200)) AS deleted_by_name,
+         CAST(NULL AS NVARCHAR(300)) AS delete_reason,
+         CAST(NULL AS INT) AS exception_window_id,
+         CAST(NULL AS NVARCHAR(120)) AS exception_window_name,
+         CAST(NULL AS NVARCHAR(80)) AS window_range_name
   FROM dbo.submissions s
   LEFT JOIN dbo.schools sc ON sc.id = s.school_id
 `;
@@ -150,9 +239,14 @@ async function selectSubmissions(
 ): Promise<{ recordset: SubmissionRow[] }> {
   const variants = [
     SELECT_SUBMISSION,
+    SELECT_SUBMISSION_WITHOUT_RANGE,
+    SELECT_SUBMISSION_WITHOUT_EXCEPTION,
     SELECT_SUBMISSION_WITHOUT_RECYCLE,
+    SELECT_SUBMISSION_WITHOUT_RECYCLE_OR_EXCEPTION,
     SELECT_SUBMISSION_WITHOUT_REVIEW,
-    SELECT_SUBMISSION_WITHOUT_REVIEW_OR_RECYCLE
+    SELECT_SUBMISSION_WITHOUT_REVIEW_OR_EXCEPTION,
+    SELECT_SUBMISSION_WITHOUT_REVIEW_OR_RECYCLE,
+    SELECT_SUBMISSION_WITHOUT_ALL
   ];
   let lastError: unknown;
   for (const select of variants) {
@@ -195,6 +289,10 @@ function toApi(row: SubmissionRow) {
     isDuplicate: row.is_duplicate,
     duplicateOfId: row.duplicate_of_id,
     windowStatus: row.window_status,
+    exceptionWindowId: row.exception_window_id ?? null,
+    exceptionWindowName: row.exception_window_name ?? null,
+    windowRangeId: row.window_range_id ?? null,
+    windowRangeName: row.window_range_name ?? null,
     receivedAt: row.received_at.toISOString(),
     source: row.source,
     score: row.score === null ? null : Number(row.score),
@@ -1283,6 +1381,8 @@ submissionsRouter.patch("/:id", async (req, res, next) => {
       params["actor"] = auth.userId;
     }
     const window = body["receivedAt"] !== undefined ? await windowForYear(before.school_year) : null;
+    const ranges = body["receivedAt"] !== undefined ? await windowRangesForYear(before.school_year) : [];
+    const exceptions = body["receivedAt"] !== undefined ? await activeExceptionWindows(before.school_year) : [];
     const effects = deriveEditEffects(
       {
         studentId: before.student_id,
@@ -1292,7 +1392,8 @@ submissionsRouter.patch("/:id", async (req, res, next) => {
         isDuplicate: before.is_duplicate
       },
       body as { studentId?: string; requestArea?: string; calendarType?: string; receivedAt?: string },
-      window
+      ranges,
+      exceptions
     );
     const { studentIdChanged, receivedAtChanged, duplicateInputsChanged } = effects;
 
@@ -1310,6 +1411,10 @@ submissionsRouter.patch("/:id", async (req, res, next) => {
       params["windowStatus"] = effects.windowStatus;
       sets.push("window_id = @windowId");
       params["windowId"] = window?.id ?? null;
+      sets.push("window_range_id = @windowRangeId");
+      params["windowRangeId"] = effects.windowRangeId;
+      sets.push("exception_window_id = @exceptionWindowId");
+      params["exceptionWindowId"] = effects.exceptionWindowId;
     }
 
     if (duplicateInputsChanged) {

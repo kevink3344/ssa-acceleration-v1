@@ -1733,6 +1733,9 @@ html:has(.drawer) {
   padding: 16px 20px;
   overflow-y: auto;
   display: grid;
+  /* minmax(0, 1fr) lets the children shrink below their min-content width
+     (the long share link) so the modal never overflows on narrow screens. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 .share-modal__foot {
@@ -1749,7 +1752,9 @@ html:has(.drawer) {
   padding: 12px 14px;
   background: var(--wcpss-tint);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
+  min-width: 0;
 }
 .share-preview__label {
   font-size: 10.5px;
@@ -1773,6 +1778,7 @@ html:has(.drawer) {
   gap: 8px;
   margin-top: 4px;
   font-size: 12px;
+  min-width: 0;
 }
 .share-preview__link a {
   color: var(--wcpss-primary-text);
@@ -1781,10 +1787,17 @@ html:has(.drawer) {
   text-overflow: ellipsis;
   white-space: nowrap;
   flex: 1 1 auto;
+  min-width: 0;
+}
+.share-preview__link .wcpss-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 .share-field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
+  min-width: 0;
 }
 .share-search {
   display: flex;
@@ -2223,6 +2236,22 @@ html:has(.drawer) {
   }
   .drawer__resizer {
     display: none;
+  }
+
+  /* Share modal: tighter padding and a near-full-width sheet on phones. */
+  .share-modal {
+    width: calc(100vw - 16px);
+    max-height: calc(100vh - 24px);
+  }
+  .share-modal__head,
+  .share-modal__body,
+  .share-modal__foot {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .share-modal__foot .wcpss-btn {
+    flex: 1 1 auto;
+    justify-content: center;
   }
 }
 

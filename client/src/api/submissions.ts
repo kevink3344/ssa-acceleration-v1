@@ -30,6 +30,8 @@ export interface Submission {
   isDuplicate: boolean;
   duplicateOfId: number | null;
   windowStatus: "within" | "outside";
+  exceptionWindowId: number | null;
+  exceptionWindowName: string | null;
   receivedAt: string;
   source: "google_form" | "manual";
   score: number | null;

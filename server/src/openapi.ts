@@ -326,6 +326,49 @@ export function buildOpenApiDocument() {
           responses: { "200": { description: "Activated" } }
         }
       },
+      "/api/windows/exceptions": {
+        get: {
+          tags: ["Windows"],
+          summary: "List exception windows (SSA staff)",
+          description: "Exception windows apply to every school (e.g. student transfers).",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "schoolYear", in: "query", schema: { type: "string" } }],
+          responses: { "200": { description: "Exception windows" } }
+        },
+        post: {
+          tags: ["Windows"],
+          summary: "Create an exception window (SSA staff)",
+          security: [{ bearerAuth: [] }],
+          requestBody: {
+            required: true,
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["name", "schoolYear", "opensAt", "closesAt"],
+                  properties: {
+                    name: { type: "string" },
+                    schoolYear: { type: "string" },
+                    opensAt: { type: "string", format: "date-time" },
+                    closesAt: { type: "string", format: "date-time" },
+                    notes: { type: "string" }
+                  }
+                }
+              }
+            }
+          },
+          responses: { "201": { description: "Created" }, "422": { description: "Validation failed" } }
+        }
+      },
+      "/api/windows/exceptions/{id}": {
+        patch: {
+          tags: ["Windows"],
+          summary: "Edit an exception window (SSA staff)",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          responses: { "200": { description: "Updated" }, "404": { description: "Not found" } }
+        }
+      },
       "/api/users": {
         get: {
           tags: ["Admin"],

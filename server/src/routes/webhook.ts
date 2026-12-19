@@ -8,7 +8,7 @@ import { validateBody } from "../middleware/validate.js";
 import { query } from "../db/pool.js";
 import { hashPayload, recordWebhookEvent } from "../db/webhook-events.js";
 import { classifyWebhookOrigin, handleGoogleWebhookPayload, type IntakeOutcome } from "../webhook/intake.js";
-import { resolveSchoolYear } from "../services/windows.js";
+import { findWindowRange, resolveSchoolYear, windowRangesForYear } from "../services/windows.js";
 
 export const webhookRouter: Router = Router();
 
@@ -244,9 +244,24 @@ webhookRouter.get("/google/status", async (req, res, next) => {
       return;
     }
 
-    const track4 = form.calendar_scope === "track4";
-    const opens = track4 ? window.track4_opens : window.standard_opens;
-    const closes = track4 ? window.track4_closes : window.standard_closes;
+    // The form's calendar scope maps to the year's matching window range
+    // (standard → the Standard range, track4 → the Track 4 range).
+    const ranges = await windowRangesForYear(year);
+    const calendarType = form.calendar_scope === "track4" ? "Track 4" : "Traditional";
+    const range = findWindowRange(ranges, calendarType);
+    if (!range) {
+      res.json({
+        form_key: form.form_key,
+        school_year: year,
+        open: false,
+        window_opens: null,
+        window_closes: null,
+        reason: "No submission window is configured for this calendar."
+      });
+      return;
+    }
+    const opens = range.opens_at;
+    const closes = range.closes_at;
     const now = Date.now();
     const open = now >= opens.getTime() && now <= closes.getTime();
     const reason = open

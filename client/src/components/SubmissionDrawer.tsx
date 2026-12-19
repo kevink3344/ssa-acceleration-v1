@@ -12,7 +12,7 @@ import {
   useUpdateSubmission,
   useVerifyStudentId
 } from "../api/submissions.js";
-import { useSchools, useWindows } from "../api/hooks.js";
+import { useSchools, useWindows, type WindowInfo } from "../api/hooks.js";
 import { useAuth, isApiError } from "../app/AuthContext.js";
 import { FormAlert } from "./AuthLayout.js";
 import { VerifiedBadge, formatDateTime } from "./SubmissionBadges.js";
@@ -87,19 +87,24 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
     if (!parsed) return { valid: false as const };
     const win = windows.data?.windows.find((w) => w.schoolYear === submission.schoolYear);
     if (!win) return { valid: true as const, within: false, range: null };
-    const track4 = /track\s*4/i.test(form.calendarType);
-    const opens = new Date(track4 ? win.track4Opens : win.standardOpens);
-    const closes = new Date(track4 ? win.track4Closes : win.standardCloses);
+    const range = pickRange(win, form.calendarType);
+    if (!range) return { valid: true as const, within: false, range: null };
+    const opens = new Date(range.opensAt);
+    const closes = new Date(range.closesAt);
     const within = parsed.getTime() >= opens.getTime() && parsed.getTime() <= closes.getTime();
-    return { valid: true as const, within, range: `from ${formatDateTime(opens.toISOString())} to ${formatDateTime(closes.toISOString())}` };
+    return {
+      valid: true as const,
+      within,
+      range: `${range.name}: from ${formatDateTime(range.opensAt)} to ${formatDateTime(range.closesAt)}`
+    };
   })();
   const windowRange = (() => {
     if (!submission) return null;
     const win = windows.data?.windows.find((w) => w.schoolYear === submission.schoolYear);
     if (!win) return null;
-    const opens = submission.calendarGroup === "track4" ? win.track4Opens : win.standardOpens;
-    const closes = submission.calendarGroup === "track4" ? win.track4Closes : win.standardCloses;
-    return `from ${formatDateTime(opens)} to ${formatDateTime(closes)}`;
+    const range = pickRange(win, submission.calendarType);
+    if (!range) return null;
+    return `${range.name}: from ${formatDateTime(range.opensAt)} to ${formatDateTime(range.closesAt)}`;
   })();
 
   useEffect(() => {
@@ -415,6 +420,11 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                     <span className="wcpss-pill wcpss-pill--filled">Within window</span>
                   ) : (
                     <span className="wcpss-pill wcpss-pill--vacant">Outside window</span>
+                  )}
+                  {submission.exceptionWindowId !== null && (
+                    <span className="wcpss-pill wcpss-pill--filled" style={{ marginLeft: 6 }}>
+                      Exception: {submission.exceptionWindowName ?? "Exception window"}
+                    </span>
                   )}
                   {submission.isDuplicate && (
                     <span className="wcpss-pill wcpss-pill--vacant" style={{ marginLeft: 6 }}>
@@ -832,6 +842,18 @@ interface FormState {
   calendarType: string;
   schoolId: string;
   receivedAt: string;
+}
+
+/** Picks the year's window range for a calendar type (exact match, then group fallback). */
+function pickRange(win: WindowInfo, calendarType: string): WindowInfo["ranges"][number] | null {
+  const active = win.ranges.filter((r) => r.isActive);
+  const wanted = calendarType.trim().toLowerCase();
+  const exact = active.find((r) => r.calendarTypes.some((t) => t.trim().toLowerCase() === wanted));
+  if (exact) return exact;
+  if (/track\s*4/i.test(calendarType)) {
+    return active.find((r) => r.calendarTypes.some((t) => /track\s*4/i.test(t))) ?? null;
+  }
+  return active.find((r) => /standard/i.test(r.name)) ?? null;
 }
 
 /** ISO timestamp → the "YYYY-MM-DDTHH:mm:ss" local value a datetime-local input expects. */

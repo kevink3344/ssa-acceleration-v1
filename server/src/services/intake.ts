@@ -1,6 +1,6 @@
 import { getPool, query } from "../db/pool.js";
 import { logger } from "../config/logger.js";
-import { calendarGroup, evaluateWindow, resolveSchoolYear } from "./windows.js";
+import { calendarGroup, evaluateWindowWithExceptions, resolveSchoolYear, windowRangesForYear } from "./windows.js";
 import { matchSchool, queueMatchReview } from "./school-match.js";
 import { validateInBackground } from "./student-id.js";
 import { recordActivityEvent, recordAddedLabel } from "./activity.js";
@@ -113,7 +113,13 @@ export async function createSubmission(
   }
 
   const group = calendarGroup(input.calendarType);
-  const windowStatus = window ? evaluateWindow(window, input.calendarType, receivedAt) : "outside";
+  const ranges = await windowRangesForYear(year);
+  const { status: windowStatus, range, exception } = await evaluateWindowWithExceptions(
+    ranges,
+    year,
+    input.calendarType,
+    receivedAt
+  );
   const duplicateOf = await findDuplicate(year, input.studentId, input.requestArea);
   const publicId = await nextPublicId(form?.id ?? null, year);
 
@@ -147,6 +153,8 @@ export async function createSubmission(
       .input("duplicateOfId", duplicateOf)
       .input("windowStatus", windowStatus)
       .input("windowId", window?.id ?? null)
+      .input("windowRangeId", range?.id ?? null)
+      .input("exceptionWindowId", exception?.id ?? null)
       .input("receivedAt", receivedAt)
       .input("source", options.source)
       .input("createdBy", options.createdByUserId ?? null)
@@ -159,7 +167,7 @@ export async function createSubmission(
           school_year, calendar_type, calendar_group, school_level,
           student_first_name, student_last_name, student_grade_level, student_id,
           parent_name, email, request_area, homeroom_teacher,
-          is_duplicate, duplicate_of_id, window_status, window_id, received_at, source, created_by_user_id
+          is_duplicate, duplicate_of_id, window_status, window_id, window_range_id, exception_window_id, received_at, source, created_by_user_id
         )
         OUTPUT INSERTED.id INTO @out (id)
         VALUES (
@@ -167,7 +175,7 @@ export async function createSubmission(
           @schoolYear, @calendarType, @calendarGroup, @schoolLevel,
           @firstName, @lastName, @gradeLevel, @studentId,
           @parentName, @email, @requestArea, @homeroom,
-          @isDuplicate, @duplicateOfId, @windowStatus, @windowId, @receivedAt, @source, @createdBy
+          @isDuplicate, @duplicateOfId, @windowStatus, @windowId, @windowRangeId, @exceptionWindowId, @receivedAt, @source, @createdBy
         );
         SELECT id FROM @out;
         `
