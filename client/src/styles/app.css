@@ -2238,10 +2238,17 @@ html:has(.drawer) {
     display: none;
   }
 
-  /* Share modal: tighter padding and a near-full-width sheet on phones. */
+  /* Share modal: full-width sheet on phones (edge to edge). */
   .share-modal {
-    width: calc(100vw - 16px);
+    left: 0;
+    right: 0;
+    transform: translateY(-50%);
+    width: auto;
+    max-width: none;
     max-height: calc(100vh - 24px);
+    border-left: 0;
+    border-right: 0;
+    border-radius: 0;
   }
   .share-modal__head,
   .share-modal__body,
@@ -2252,6 +2259,18 @@ html:has(.drawer) {
   .share-modal__foot .wcpss-btn {
     flex: 1 1 auto;
     justify-content: center;
+  }
+
+  /* Notifications panel: centre it in the viewport on mobile instead of
+     anchoring to the bell (which pushes it off the left edge). */
+  .notif__panel {
+    position: fixed;
+    top: 56px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
   }
 }
 
