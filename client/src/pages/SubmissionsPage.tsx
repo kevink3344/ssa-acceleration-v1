@@ -32,6 +32,8 @@ const CALENDAR_FILTERS = [
 
 export function SubmissionsPage() {
   const { user, isStaff } = useAuth();
+  // SSA staff/admin see 50 rows per page (bigger result sets); school staff 25.
+  const pageSize = isStaff ? 50 : 25;
   const windows = useWindows();
   const years = useSubmissionYears();
   const schools = useSchools();
@@ -88,9 +90,9 @@ export function SubmissionsPage() {
       sort,
       dir,
       page,
-      limit: 25
+      limit: pageSize
     }),
-    [effectiveYear, schoolId, area, calendar, grade, query, status, sort, dir, page]
+    [effectiveYear, schoolId, area, calendar, grade, query, status, sort, dir, page, pageSize]
   );
 
   const list = useSubmissions(filters);
@@ -401,7 +403,7 @@ export function SubmissionsPage() {
         </table>
         <div className="wcpss-table-foot">
           <span>
-            Rows per page: {list.data?.limit ?? 25}
+            Rows per page: {list.data?.limit ?? pageSize}
           </span>
           <div className="wcpss-pager">
             <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} aria-label="Previous page">

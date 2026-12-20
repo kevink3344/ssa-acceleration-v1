@@ -381,7 +381,8 @@ function assertScope(row: SubmissionRow, req: Request): void {
 submissionsRouter.get("/", async (req, res, next) => {
   try {
     const auth = req.auth!;
-    const { limit, offset } = pagination(req, 25, 100);
+    // SSA staff/admins default to 50 rows per page; school staff to 25.
+    const { limit, offset } = pagination(req, isSsa(auth) ? 50 : 25, 100);
     const where: string[] = ["s.deleted_at IS NULL"];
     const params: Record<string, string | number | boolean> = {};
 
