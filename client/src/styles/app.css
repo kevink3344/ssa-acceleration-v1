@@ -751,8 +751,12 @@ html:has(.drawer) {
 }
 .drawer-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   align-content: start;
+}
+.drawer-panel > * {
+  min-width: 0;
 }
 
 /* ---- Reports charts ----------------------------------------------------- */
@@ -1605,9 +1609,15 @@ html:has(.drawer) {
   padding: 18px 20px;
   overflow-y: auto;
   display: grid;
+  /* minmax(0, 1fr) keeps the children from forcing the drawer wider than the
+     screen (e.g. the tab row + attachment list on mobile). */
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 16px;
   flex: 1;
+}
+.drawer__body > * {
+  min-width: 0;
 }
 .drawer__body--top {
   align-content: start;
@@ -1722,6 +1732,7 @@ html:has(.drawer) {
   margin: 12px 0 0;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .attachment-row {
@@ -1732,6 +1743,7 @@ html:has(.drawer) {
   border: 1px solid var(--wcpss-line-soft);
   border-radius: var(--wcpss-radius);
   background: var(--wcpss-bg);
+  min-width: 0;
 }
 .attachment-row__icon {
   flex: 0 0 auto;
@@ -2300,14 +2312,21 @@ html:has(.drawer) {
     margin-left: auto;
   }
 
-  /* On mobile the detail drawer covers the full screen width. */
+  /* On mobile the detail drawer covers the full screen width. Use left/right
+     instead of 100vw so a visible scrollbar doesn't push it off the edge. */
   .drawer {
-    width: 100vw;
-    max-width: 100vw;
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
     border-left: 0;
   }
   .drawer__resizer {
     display: none;
+  }
+  /* Let the tab row wrap on narrow screens so all tabs stay visible. */
+  .drawer-tabs {
+    flex-wrap: wrap;
   }
 
   /* Notifications panel: centre it in the viewport on mobile instead of

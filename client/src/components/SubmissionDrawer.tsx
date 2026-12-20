@@ -334,7 +334,7 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                   className={tab === "details" ? "drawer-tab is-active" : "drawer-tab"}
                   onClick={() => setTab("details")}
                 >
-                  Submission Details
+                  Details
                 </button>
                 <button
                   type="button"
@@ -577,7 +577,7 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
               )}
 
               {tab === "details" && (
-              <div className="drawer-panel" role="tabpanel" aria-label="Submission Details">
+              <div className="drawer-panel" role="tabpanel" aria-label="Details">
               {isStaff ? (
                 <fieldset className="fieldset">
                   <legend>Submission details (SSA staff)</legend>
