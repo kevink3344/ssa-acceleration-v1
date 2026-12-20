@@ -1701,6 +1701,113 @@ html:has(.drawer) {
   justify-self: start;
 }
 
+/* ---- Submission attachments -------------------------------------------- */
+.attachment-drop {
+  margin-top: 10px;
+  padding: 14px;
+  border: 1px dashed var(--wcpss-line);
+  border-radius: var(--wcpss-radius);
+  background: var(--wcpss-surface);
+  color: var(--wcpss-muted);
+  font-size: 12.5px;
+  text-align: center;
+}
+.attachment-drop.is-over {
+  border-color: var(--wcpss-primary);
+  background: var(--wcpss-tint);
+  color: var(--wcpss-primary-text);
+}
+.attachment-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.attachment-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--wcpss-line-soft);
+  border-radius: var(--wcpss-radius);
+  background: var(--wcpss-bg);
+}
+.attachment-row__icon {
+  flex: 0 0 auto;
+  color: var(--wcpss-primary-text);
+  display: inline-flex;
+}
+.attachment-row__body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.attachment-row__name {
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  font-weight: 600;
+  color: var(--wcpss-primary-text);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attachment-row__name:hover {
+  text-decoration: underline;
+}
+.attachment-row__meta {
+  font-size: 11.5px;
+  color: var(--wcpss-muted);
+  overflow-wrap: anywhere;
+}
+.attachment-row__actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* PDF viewer panel (right-side slide-out). */
+.pdf-viewer__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 16px;
+  overflow: hidden;
+}
+.pdf-viewer__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: var(--wcpss-surface);
+  border: 1px solid var(--wcpss-line);
+  border-radius: var(--wcpss-radius);
+  padding: 8px;
+}
+.pdf-viewer__canvas {
+  display: block;
+  margin: 0 auto;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+.pdf-viewer__pager {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 10px;
+}
+
 /* ---- Share drawer (slides in from the right, like the detail drawer) ---- */
 .share-drawer .drawer__body {
   /* minmax(0, 1fr) lets the children shrink below their min-content width

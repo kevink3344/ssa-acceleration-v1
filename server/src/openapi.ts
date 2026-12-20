@@ -785,6 +785,91 @@ export function buildOpenApiDocument() {
           }
         }
       },
+      "/api/submissions/{id}/attachments": {
+        get: {
+          tags: ["Submissions"],
+          summary: "List a submission's PDF attachments (metadata only)",
+          security: [{ bearerAuth: [] }],
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+          responses: { "200": { description: "Attachments" }, "403": { description: "Outside the caller's school" } }
+        },
+        post: {
+          tags: ["Submissions"],
+          summary: "Upload a PDF attachment (one file per request)",
+          description:
+            "Send the raw PDF bytes with Content-Type: application/pdf (max 20 MB). The file name is taken from ?name=. School staff may only attach to their own school's submissions.",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "id", in: "path", required: true, schema: { type: "integer" } },
+            { name: "name", in: "query", schema: { type: "string" }, description: "Original file name (e.g. report.pdf)" }
+          ],
+          requestBody: {
+            required: true,
+            content: { "application/pdf": { schema: { type: "string", format: "binary" } } }
+          },
+          responses: {
+            "201": { description: "Uploaded" },
+            "403": { description: "Outside the caller's school" },
+            "422": { description: "Not a PDF, empty, or too large" }
+          }
+        }
+      },
+      "/api/submissions/{id}/attachments/{attachmentId}": {
+        get: {
+          tags: ["Submissions"],
+          summary: "View or download an attachment PDF",
+          description: "Returns the PDF inline for viewing; add ?download=1 to force a download.",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "id", in: "path", required: true, schema: { type: "integer" } },
+            { name: "attachmentId", in: "path", required: true, schema: { type: "integer" } }
+          ],
+          responses: { "200": { description: "PDF bytes" }, "404": { description: "Not found" } }
+        },
+        delete: {
+          tags: ["Submissions"],
+          summary: "Move an attachment to the Recycle Bin",
+          description: "School staff may delete only attachments they uploaded; SSA staff may delete any.",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "id", in: "path", required: true, schema: { type: "integer" } },
+            { name: "attachmentId", in: "path", required: true, schema: { type: "integer" } }
+          ],
+          responses: { "204": { description: "Moved to the Recycle Bin" }, "403": { description: "Not the uploader" } }
+        }
+      },
+      "/api/submissions/{id}/attachments/{attachmentId}/restore": {
+        post: {
+          tags: ["Submissions"],
+          summary: "Restore a deleted attachment (SSA staff)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "id", in: "path", required: true, schema: { type: "integer" } },
+            { name: "attachmentId", in: "path", required: true, schema: { type: "integer" } }
+          ],
+          responses: { "200": { description: "Restored" } }
+        }
+      },
+      "/api/submissions/{id}/attachments/{attachmentId}/permanent": {
+        delete: {
+          tags: ["Submissions"],
+          summary: "Permanently delete a deleted attachment (SSA staff)",
+          security: [{ bearerAuth: [] }],
+          parameters: [
+            { name: "id", in: "path", required: true, schema: { type: "integer" } },
+            { name: "attachmentId", in: "path", required: true, schema: { type: "integer" } }
+          ],
+          responses: { "204": { description: "Purged" } }
+        }
+      },
+      "/api/submissions/recycle-bin/attachments": {
+        get: {
+          tags: ["Submissions"],
+          summary: "Deleted attachments in the Recycle Bin (SSA staff)",
+          security: [{ bearerAuth: [] }],
+          responses: { "200": { description: "Deleted attachments" } }
+        }
+      },
       "/api/submissions/{id}/restore": {
         post: {
           tags: ["Submissions"],

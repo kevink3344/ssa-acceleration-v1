@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, raw } from "express";
 import { audit } from "../auth/audit.js";
 import { logger } from "../config/logger.js";
 import { query } from "../db/pool.js";
@@ -10,6 +10,8 @@ import { createSubmission } from "../services/intake.js";
 import { notifyStudentIdResult, recordChecks, validateInBackground, validateStudentId } from "../services/student-id.js";
 import { insertForUsers, notifySchoolStaff } from "../services/notifications.js";
 import {
+  attachmentAddedLabel,
+  attachmentDeletedLabel,
   recordActivityEvent,
   recordDeletedLabel,
   recordEditedLabel,
@@ -18,6 +20,17 @@ import {
   recordUnreviewedLabel,
   studentIdCheckLabel
 } from "../services/activity.js";
+import {
+  findAttachment,
+  findAttachmentWithContent,
+  insertAttachment,
+  listAttachments,
+  listDeletedAttachments,
+  purgeAttachment,
+  restoreAttachment,
+  softDeleteAttachment,
+  toAttachmentMeta
+} from "../db/attachments.js";
 import {
   commentSchema,
   deleteSubmissionSchema,
@@ -570,6 +583,28 @@ submissionsRouter.get("/summary", async (req, res, next) => {
     next(err);
   }
 });
+
+// ---------------------------------------------------------------------------
+// GET /api/submissions/recycle-bin/attachments — deleted attachments (SSA staff only)
+// ---------------------------------------------------------------------------
+submissionsRouter.get(
+  "/recycle-bin/attachments",
+  requireRole("ssa_admin", "ssa_staff"),
+  async (req, res, next) => {
+    try {
+      const { limit, offset } = pagination(req, 25, 100);
+      const { rows, total } = await listDeletedAttachments(limit, offset);
+      res.json({
+        attachments: rows.map(toAttachmentMeta),
+        total,
+        page: Math.floor(offset / limit) + 1,
+        limit
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 // ---------------------------------------------------------------------------
 // GET /api/submissions/recycle-bin — deleted submissions (SSA staff only)
@@ -1151,6 +1186,7 @@ submissionsRouter.get("/:id", async (req, res, next) => {
        WHERE submission_id = @id ORDER BY created_at ASC, id ASC`,
       { id: row.id }
     );
+    const attachments = await listAttachments(row.id);
     res.json({
       submission: toApi(row),
       comments: comments.recordset.map((c) => ({
@@ -1160,12 +1196,213 @@ submissionsRouter.get("/:id", async (req, res, next) => {
         body: c.body,
         eventType: c.event_type,
         createdAt: c.created_at.toISOString()
-      }))
+      })),
+      attachments: attachments.map(toAttachmentMeta)
     });
   } catch (err) {
     next(err);
   }
 });
+
+// ---------------------------------------------------------------------------
+// Attachments (PDF) — stored in SQL Server (VARBINARY(MAX))
+// ---------------------------------------------------------------------------
+
+/** Sanitize a client-supplied file name: strip paths and control chars, cap length, ensure .pdf. */
+function cleanAttachmentName(raw: string): string {
+  const base = raw.replace(/[\\/]+/g, "/").split("/").pop() ?? "";
+  let cleaned = "";
+  for (const ch of base) {
+    const code = ch.charCodeAt(0);
+    if (code >= 0x20 && code !== 0x7f) cleaned += ch;
+  }
+  const trimmed = cleaned.trim().slice(0, 255);
+  if (!trimmed) return "attachment.pdf";
+  return /\.pdf$/i.test(trimmed) ? trimmed : `${trimmed}.pdf`;
+}
+
+const PDF_MAGIC = Buffer.from("%PDF-", "ascii");
+
+// GET /api/submissions/:id/attachments — metadata list (no bytes)
+submissionsRouter.get("/:id/attachments", async (req, res, next) => {
+  try {
+    const row = await loadSubmission(parseIdParam(req));
+    assertScope(row, req);
+    const rows = await listAttachments(row.id);
+    res.json({ attachments: rows.map(toAttachmentMeta) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/submissions/:id/attachments?name=<file>.pdf — upload one PDF
+submissionsRouter.post(
+  "/:id/attachments",
+  raw({ type: "application/pdf", limit: "20mb" }),
+  async (req, res, next) => {
+    try {
+      const row = await loadSubmission(parseIdParam(req));
+      assertScope(row, req);
+      const body = req.body as unknown;
+      const content = Buffer.isBuffer(body) ? body : Buffer.alloc(0);
+      if (content.length === 0) {
+        throw new HttpError(422, "VALIDATION_FAILED", "Choose a PDF file to upload.");
+      }
+      if (content.length > 20 * 1024 * 1024) {
+        throw new HttpError(422, "FILE_TOO_LARGE", "Attachments must be 20 MB or smaller.");
+      }
+      if (!content.subarray(0, PDF_MAGIC.length).equals(PDF_MAGIC)) {
+        throw new HttpError(422, "INVALID_FILE", "Only PDF files can be attached.");
+      }
+      const rawName = typeof req.query["name"] === "string" ? req.query["name"] : "attachment.pdf";
+      const fileName = cleanAttachmentName(rawName);
+      const actorLabel = `${req.auth!.firstName} ${req.auth!.lastName}`.trim() || req.auth!.email;
+      const created = await insertAttachment({
+        submissionId: row.id,
+        fileName,
+        contentType: "application/pdf",
+        content,
+        uploadedByUserId: req.auth!.userId,
+        uploadedByLabel: actorLabel
+      });
+      await recordActivityEvent({
+        submissionId: row.id,
+        eventType: "attachment_added",
+        body: attachmentAddedLabel(fileName, actorLabel)
+      });
+      await audit(
+        {
+          actorUserId: req.auth!.userId,
+          actorLabel: req.auth!.email,
+          action: "submission.attachment_added",
+          entityType: "submission",
+          entityId: row.id,
+          after: { attachmentId: created.id, fileName, sizeBytes: content.length },
+          ip: clientIp(req)
+        },
+        (err) => logger.error({ err }, "Audit write failed for attachment upload")
+      );
+      res.status(201).json({ attachment: toAttachmentMeta(created) });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// GET /api/submissions/:id/attachments/:attachmentId — view/download the PDF
+submissionsRouter.get("/:id/attachments/:attachmentId", async (req, res, next) => {
+  try {
+    const row = await loadSubmission(parseIdParam(req));
+    assertScope(row, req);
+    const attachmentId = parseIdParam(req, "attachmentId");
+    const found = await findAttachmentWithContent(row.id, attachmentId);
+    if (!found) throw new HttpError(404, "NOT_FOUND", "Attachment not found.");
+    const download = req.query["download"] === "1";
+    const safeName = found.file_name.replace(/["\\\r\n]/g, "_");
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `${download ? "attachment" : "inline"}; filename="${safeName}"`
+    );
+    res.setHeader("Content-Length", String(found.content.length));
+    res.send(found.content);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /api/submissions/:id/attachments/:attachmentId — move to the Recycle Bin
+submissionsRouter.delete("/:id/attachments/:attachmentId", async (req, res, next) => {
+  try {
+    const row = await loadSubmission(parseIdParam(req));
+    assertScope(row, req);
+    const attachmentId = parseIdParam(req, "attachmentId");
+    const found = await findAttachment(row.id, attachmentId);
+    if (!found) throw new HttpError(404, "NOT_FOUND", "Attachment not found.");
+    // School staff may only delete attachments they uploaded; SSA staff can delete any.
+    if (!isSsa(req.auth!) && found.uploaded_by_user_id !== req.auth!.userId) {
+      throw new HttpError(403, "FORBIDDEN", "You can only delete attachments you uploaded.");
+    }
+    await softDeleteAttachment(row.id, attachmentId, req.auth!.userId);
+    const actorLabel = `${req.auth!.firstName} ${req.auth!.lastName}`.trim() || req.auth!.email;
+    await recordActivityEvent({
+      submissionId: row.id,
+      eventType: "attachment_deleted",
+      body: attachmentDeletedLabel(found.file_name, actorLabel)
+    });
+    await audit(
+      {
+        actorUserId: req.auth!.userId,
+        actorLabel: req.auth!.email,
+        action: "submission.attachment_deleted",
+        entityType: "submission",
+        entityId: row.id,
+        before: { attachmentId, fileName: found.file_name, sizeBytes: found.size_bytes },
+        ip: clientIp(req)
+      },
+      (err) => logger.error({ err }, "Audit write failed for attachment delete")
+    );
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/submissions/:id/attachments/:attachmentId/restore — restore from the Recycle Bin
+submissionsRouter.post(
+  "/:id/attachments/:attachmentId/restore",
+  requireRole("ssa_admin", "ssa_staff"),
+  async (req, res, next) => {
+    try {
+      const row = await loadSubmission(parseIdParam(req));
+      const attachmentId = parseIdParam(req, "attachmentId");
+      await restoreAttachment(row.id, attachmentId);
+      await audit(
+        {
+          actorUserId: req.auth!.userId,
+          actorLabel: req.auth!.email,
+          action: "submission.attachment_restored",
+          entityType: "submission",
+          entityId: row.id,
+          after: { attachmentId },
+          ip: clientIp(req)
+        },
+        (err) => logger.error({ err }, "Audit write failed for attachment restore")
+      );
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// DELETE /api/submissions/:id/attachments/:attachmentId/permanent — purge from the Recycle Bin
+submissionsRouter.delete(
+  "/:id/attachments/:attachmentId/permanent",
+  requireRole("ssa_admin", "ssa_staff"),
+  async (req, res, next) => {
+    try {
+      const row = await loadSubmission(parseIdParam(req));
+      const attachmentId = parseIdParam(req, "attachmentId");
+      await purgeAttachment(row.id, attachmentId);
+      await audit(
+        {
+          actorUserId: req.auth!.userId,
+          actorLabel: req.auth!.email,
+          action: "submission.attachment_purged",
+          entityType: "submission",
+          entityId: row.id,
+          before: { attachmentId },
+          ip: clientIp(req)
+        },
+        (err) => logger.error({ err }, "Audit write failed for attachment purge")
+      );
+      res.status(204).end();
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 // ---------------------------------------------------------------------------
 // DELETE /api/submissions/:id — soft delete (move to the Recycle Bin)

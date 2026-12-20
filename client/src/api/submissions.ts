@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiRequest } from "./client.js";
+import { apiRequest, ApiError } from "./client.js";
 import { getAccessToken } from "../app/AuthContext.js";
 import type { School } from "./hooks.js";
 
@@ -267,16 +267,80 @@ export function useSubmissionYears() {
   });
 }
 
+export interface SubmissionAttachment {
+  id: number;
+  submissionId: number;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  uploadedByUserId: number | null;
+  uploadedBy: string;
+  createdAt: string;
+  deletedAt: string | null;
+}
+
 export function useSubmission(id: number | null) {
   return useQuery({
     queryKey: ["submission", id],
     queryFn: ({ signal }) =>
-      apiRequest<{ submission: Submission; comments: SubmissionComment[] }>(`/api/submissions/${id}`, {
-        signal,
-        token: getAccessToken()
-      }),
+      apiRequest<{ submission: Submission; comments: SubmissionComment[]; attachments: SubmissionAttachment[] }>(
+        `/api/submissions/${id}`,
+        { signal, token: getAccessToken() }
+      ),
     enabled: id !== null
   });
+}
+
+/** Upload one PDF attachment (raw application/pdf body). */
+export function useUploadAttachment(submissionId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (file: File) => {
+      const token = getAccessToken();
+      const response = await fetch(`/api/submissions/${submissionId}/attachments?name=${encodeURIComponent(file.name)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/pdf", Authorization: `Bearer ${token ?? ""}` },
+        body: file
+      });
+      const body = (await response.json().catch(() => null)) as
+        | { attachment?: SubmissionAttachment; error?: { code?: string; message?: string } }
+        | null;
+      if (!response.ok) {
+        throw new ApiError(
+          response.status,
+          body?.error?.code ?? "UPLOAD_FAILED",
+          body?.error?.message ?? "Could not upload this file."
+        );
+      }
+      return body?.attachment as SubmissionAttachment;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["submission", submissionId] });
+    }
+  });
+}
+
+export function useDeleteAttachment(submissionId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (attachmentId: number) =>
+      apiRequest(`/api/submissions/${submissionId}/attachments/${attachmentId}`, {
+        method: "DELETE",
+        token: getAccessToken()
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["submission", submissionId] });
+    }
+  });
+}
+
+/** Fetch an attachment's PDF bytes as a blob (for the in-app viewer / download). */
+export async function fetchAttachmentBlob(submissionId: number, attachmentId: number): Promise<Blob> {
+  const response = await fetch(`/api/submissions/${submissionId}/attachments/${attachmentId}`, {
+    headers: { Authorization: `Bearer ${getAccessToken() ?? ""}` }
+  });
+  if (!response.ok) throw new Error(`Could not load attachment (${response.status})`);
+  return response.blob();
 }
 
 export interface SubmissionUpdate {

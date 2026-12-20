@@ -8,7 +8,9 @@ export type ActivityEventType =
   | "record_deleted"
   | "record_restored"
   | "record_reviewed"
-  | "record_unreviewed";
+  | "record_unreviewed"
+  | "attachment_added"
+  | "attachment_deleted";
 
 export interface ActivityEvent {
   submissionId: number;
@@ -74,6 +76,18 @@ export function recordReviewedLabel(actorLabel: string): string {
 export function recordUnreviewedLabel(actorLabel: string): string {
   const who = actorLabel ? ` by ${actorLabel}` : "";
   return `Marked as not reviewed${who}`;
+}
+
+/** Human label for an attachment added to a submission. */
+export function attachmentAddedLabel(fileName: string, actorLabel: string): string {
+  const who = actorLabel ? ` by ${actorLabel}` : "";
+  return `Attachment added: ${fileName}${who}`;
+}
+
+/** Human label for an attachment moved to the Recycle Bin. */
+export function attachmentDeletedLabel(fileName: string, actorLabel: string): string {
+  const who = actorLabel ? ` by ${actorLabel}` : "";
+  return `Attachment moved to Recycle Bin: ${fileName}${who}`;
 }
 
 /** Human label for the Student ID check result. */

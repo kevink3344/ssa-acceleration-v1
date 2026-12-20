@@ -17,6 +17,7 @@ import { useAuth, isApiError } from "../app/AuthContext.js";
 import { FormAlert } from "./AuthLayout.js";
 import { VerifiedBadge, formatDateTime } from "./SubmissionBadges.js";
 import { ShareSubmissionModal } from "./ShareSubmissionModal.js";
+import { SubmissionAttachmentsPanel } from "./SubmissionAttachmentsPanel.js";
 import { ConfirmDialog } from "./ConfirmDialog.js";
 
 interface Props {
@@ -65,7 +66,7 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
   const [form, setForm] = useState<FormState | null>(null);
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<"general" | "details" | "activity">("general");
+  const [tab, setTab] = useState<"general" | "details" | "activity" | "attachments">("general");
   const [width, setWidth] = useState(readDrawerWidth);
   const [resizing, setResizing] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -345,6 +346,16 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                   Activity
                   <span className="drawer-tab__count">{detail.data?.comments.length ?? 0}</span>
 
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "attachments"}
+                  className={tab === "attachments" ? "drawer-tab is-active" : "drawer-tab"}
+                  onClick={() => setTab("attachments")}
+                >
+                  Attachments
+                  <span className="drawer-tab__count">{detail.data?.attachments?.length ?? 0}</span>
                 </button>
               </div>
 
@@ -749,6 +760,12 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                 </div>
               </div>
               </div>
+              )}
+
+              {tab === "attachments" && submission && (
+                <div className="drawer-panel" role="tabpanel" aria-label="Attachments">
+                  <SubmissionAttachmentsPanel submissionId={submission.id} />
+                </div>
               )}
 
               {error && <FormAlert tone="error">{error}</FormAlert>}
