@@ -5,6 +5,7 @@ import { parseIdParam } from "../middleware/validate.js";
 import {
   archiveNotification,
   listNotifications,
+  listSentShares,
   markAllNotificationsRead,
   markNotificationRead,
   markNotificationUnread,
@@ -30,15 +31,40 @@ function toApi(row: NotificationRow) {
   };
 }
 
-const FILTERS: NotificationFilter[] = ["all", "unread", "read", "archived"];
+const FILTERS: NotificationFilter[] = ["all", "unread", "read", "archived", "sent"];
 
-// GET /api/notifications?filter=all|unread|read|archived&limit=30
+// GET /api/notifications?filter=all|unread|read|archived|sent&limit=30
 notificationsRouter.get("/", async (req, res, next) => {
   try {
     const raw = typeof req.query["filter"] === "string" ? req.query["filter"] : "all";
     const filter: NotificationFilter = (FILTERS as string[]).includes(raw) ? (raw as NotificationFilter) : "all";
     const limitRaw = typeof req.query["limit"] === "string" ? Number(req.query["limit"]) : undefined;
     const limit = Number.isFinite(limitRaw) ? limitRaw : undefined;
+    if (filter === "sent") {
+      // "Sent" history: shares the caller sent, grouped per share event.
+      const { rows, total } = await listSentShares(req.auth!.userId, limit ?? 100);
+      const counts = await listNotifications(req.auth!.userId, { filter: "all", limit: 1 });
+      res.json({
+        notifications: rows.map((r) => ({
+          id: r.id,
+          type: "submission_shared",
+          title: r.publicId ? `Shared ${r.publicId}` : "Shared a submission",
+          body: r.note ?? (r.studentName ? `${r.studentName} · to ${r.recipients.join(", ")}` : `To ${r.recipients.join(", ")}`),
+          linkPath: r.submissionId !== null ? `/submissions?submissionId=${r.submissionId}` : null,
+          submissionId: r.submissionId,
+          readAt: null,
+          archivedAt: null,
+          createdAt: r.createdAt.toISOString(),
+          recipients: r.recipients,
+          studentName: r.studentName,
+          publicId: r.publicId,
+          note: r.note
+        })),
+        unread: counts.unread,
+        total
+      });
+      return;
+    }
     const { rows, unread, total } = await listNotifications(req.auth!.userId, { filter, limit });
     res.json({ notifications: rows.map(toApi), unread, total });
   } catch (err) {

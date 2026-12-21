@@ -16,7 +16,8 @@ const TABS: Array<{ value: NotificationFilter; label: string }> = [
   { value: "all", label: "All" },
   { value: "unread", label: "Unread" },
   { value: "read", label: "Read" },
-  { value: "archived", label: "Archived" }
+  { value: "archived", label: "Archived" },
+  { value: "sent", label: "Sent" }
 ];
 
 function formatWhen(iso: string): string {
@@ -59,14 +60,16 @@ export function NotificationsPage() {
           </div>
         </div>
         <div className="spacer" style={{ flex: 1 }} />
-        <button
-          className="wcpss-btn wcpss-btn--ghost"
-          type="button"
-          onClick={() => markAll.mutate()}
-          disabled={unread === 0 || markAll.isPending}
-        >
-          <CheckCheck size={14} aria-hidden="true" /> Mark all read
-        </button>
+        {filter !== "sent" && (
+          <button
+            className="wcpss-btn wcpss-btn--ghost"
+            type="button"
+            onClick={() => markAll.mutate()}
+            disabled={unread === 0 || markAll.isPending}
+          >
+            <CheckCheck size={14} aria-hidden="true" /> Mark all read
+          </button>
+        )}
       </div>
 
       <div className="drawer-tabs" role="tablist" aria-label="Notification filters" style={{ marginBottom: 12 }}>
@@ -87,32 +90,58 @@ export function NotificationsPage() {
       <div className="wcpss-table-wrap">
         <table className="wcpss-table">
           <caption>
-            {TABS.find((t) => t.value === filter)?.label} · {items.length} notification{items.length === 1 ? "" : "s"}
+            {filter === "sent"
+              ? `Sent · ${items.length} shared submission${items.length === 1 ? "" : "s"}`
+              : `${TABS.find((t) => t.value === filter)?.label} · ${items.length} notification${items.length === 1 ? "" : "s"}`}
           </caption>
           <thead>
             <tr>
               <th>When</th>
-              <th>Notification</th>
-              <th>Status</th>
-              <th style={{ textAlign: "right" }}>Actions</th>
+              <th>{filter === "sent" ? "Shared submission" : "Notification"}</th>
+              {filter !== "sent" && <th>Status</th>}
+              {filter !== "sent" && <th style={{ textAlign: "right" }}>Actions</th>}
             </tr>
           </thead>
           <tbody>
             {list.isLoading && (
               <tr>
-                <td colSpan={4} className="wcpss-table-empty">
-                  Loading notifications…
+                <td colSpan={filter === "sent" ? 2 : 4} className="wcpss-table-empty">
+                  {filter === "sent" ? "Loading sent shares…" : "Loading notifications…"}
                 </td>
               </tr>
             )}
             {!list.isLoading && items.length === 0 && (
               <tr>
-                <td colSpan={4} className="wcpss-table-empty">
-                  No notifications here.
+                <td colSpan={filter === "sent" ? 2 : 4} className="wcpss-table-empty">
+                  {filter === "sent" ? "You haven't shared any submissions yet." : "No notifications here."}
                 </td>
               </tr>
             )}
-            {items.map((item) => (
+            {filter === "sent"
+              ? items.map((item) => (
+                  <tr key={item.id}>
+                    <td className="wcpss-mono" style={{ whiteSpace: "nowrap" }}>
+                      {formatWhen(item.createdAt)}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="notif-link"
+                        onClick={() => openItem(item)}
+                        disabled={!item.linkPath}
+                        title={item.linkPath ? "Open" : undefined}
+                      >
+                        <span className="wcpss-cell-title">{item.title}</span>
+                        <span className="wcpss-cell-sub">
+                          {item.studentName ? `${item.studentName} · ` : ""}
+                          To: {(item.recipients ?? []).join(", ")}
+                        </span>
+                        {item.note && <span className="wcpss-cell-sub">Note: {item.note}</span>}
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              : items.map((item) => (
               <tr key={item.id} className={item.readAt ? undefined : "row-unread"}>
                 <td className="wcpss-mono" style={{ whiteSpace: "nowrap" }}>
                   {formatWhen(item.createdAt)}

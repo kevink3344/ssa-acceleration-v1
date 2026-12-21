@@ -544,9 +544,14 @@ export interface NotificationItem {
   readAt: string | null;
   archivedAt: string | null;
   createdAt: string;
+  /** Only present on the "Sent" filter: who the share went to. */
+  recipients?: string[];
+  studentName?: string | null;
+  publicId?: string | null;
+  note?: string | null;
 }
 
-export type NotificationFilter = "all" | "unread" | "read" | "archived";
+export type NotificationFilter = "all" | "unread" | "read" | "archived" | "sent";
 
 export function useNotifications(enabled = true) {
   return useQuery({

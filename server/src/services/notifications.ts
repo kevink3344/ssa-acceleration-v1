@@ -128,7 +128,80 @@ export interface NotificationRow {
   created_at: Date;
 }
 
-export type NotificationFilter = "all" | "unread" | "read" | "archived";
+export type NotificationFilter = "all" | "unread" | "read" | "archived" | "sent";
+
+export interface SentShareRow {
+  /** A representative notification id (the first recipient row of the share). */
+  id: number;
+  submissionId: number | null;
+  publicId: string | null;
+  studentName: string | null;
+  /** The share note (the body minus the "Shared by <name>" prefix). */
+  note: string | null;
+  /** Names of the people the submission was shared with. */
+  recipients: string[];
+  createdAt: Date;
+}
+
+/**
+ * "Sent" history: share notifications the caller created, grouped into one
+ * entry per share event (same submission + note + minute — the rows of one
+ * share are inserted together). Newest first.
+ */
+export async function listSentShares(
+  userId: number,
+  limit = 100
+): Promise<{ rows: SentShareRow[]; total: number }> {
+  const capped = Math.min(Math.max(limit, 1), 200);
+  const rows = await query<{
+    id: number;
+    submission_id: number | null;
+    public_id: string | null;
+    student_name: string | null;
+    body: string | null;
+    recipient: string | null;
+    created_at: Date;
+    share_key: string;
+  }>(
+    `SELECT n.id, n.submission_id, s.public_id,
+            CASE WHEN s.id IS NULL THEN NULL ELSE s.student_first_name + ' ' + s.student_last_name END AS student_name,
+            n.body,
+            CASE WHEN u.id IS NULL THEN NULL ELSE u.first_name + ' ' + u.last_name END AS recipient,
+            n.created_at,
+            CAST(n.submission_id AS NVARCHAR(20)) + '|' + ISNULL(n.body, '') + '|' +
+              CONVERT(NVARCHAR(16), n.created_at, 120) AS share_key
+     FROM dbo.notifications n
+     LEFT JOIN dbo.users u ON u.id = n.user_id
+     LEFT JOIN dbo.submissions s ON s.id = n.submission_id
+     WHERE n.created_by_user_id = @userId AND n.type = 'submission_shared'
+     ORDER BY n.created_at DESC, n.id DESC`,
+    { userId }
+  );
+  // Group the per-recipient rows into one entry per share event.
+  const groups = new Map<string, SentShareRow>();
+  for (const r of rows.recordset) {
+    const key = r.share_key;
+    const existing = groups.get(key);
+    const recipient = r.recipient ?? "Unknown";
+    if (existing) {
+      if (!existing.recipients.includes(recipient)) existing.recipients.push(recipient);
+      continue;
+    }
+    const body = r.body ?? "";
+    const noteMatch = /^Shared by [^·]+(?:·\s*(.*))?$/.exec(body);
+    groups.set(key, {
+      id: r.id,
+      submissionId: r.submission_id,
+      publicId: r.public_id,
+      studentName: r.student_name,
+      note: noteMatch?.[1]?.trim() || null,
+      recipients: [recipient],
+      createdAt: r.created_at
+    });
+  }
+  const all = Array.from(groups.values());
+  return { rows: all.slice(0, capped), total: all.length };
+}
 
 export async function listNotifications(
   userId: number,
