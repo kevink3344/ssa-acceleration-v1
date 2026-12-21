@@ -543,6 +543,71 @@ async function summaryCounts(
   }
 }
 
+interface SparklineRow {
+  week_start: Date;
+  total: number;
+  qualified: number;
+  awaiting: number;
+  week_flagged: number;
+}
+
+/**
+ * Weekly series for the tile sparklines: one point per week (Monday-aligned)
+ * from the earliest submission to the latest, with empty weeks filled as 0.
+ * Same filters as the summary counts (school scope + school year).
+ */
+async function summarySparklines(
+  clause: string,
+  params: Record<string, string | number>
+): Promise<{ weeks: string[]; total: number[]; qualified: number[]; awaiting: number[]; flagged: number[] }> {
+  const text = (reviewedColumn: boolean) => `
+      SELECT DATEADD(day, DATEDIFF(day, '19000101', received_at) / 7 * 7, '19000101') AS week_start,
+             COUNT(*) AS total,
+             SUM(CASE WHEN qualified = 'yes' THEN 1 ELSE 0 END) AS qualified,
+             SUM(CASE WHEN qualified IS NULL THEN 1 ELSE 0 END) AS awaiting,
+             SUM(CASE WHEN ${
+               reviewedColumn
+                 ? "(window_status = 'outside' OR school_id IS NULL) AND reviewed_at IS NULL"
+                 : "window_status = 'outside' OR school_id IS NULL"
+             } THEN 1 ELSE 0 END) AS week_flagged
+      FROM dbo.submissions WHERE ${clause}
+      GROUP BY DATEADD(day, DATEDIFF(day, '19000101', received_at) / 7 * 7, '19000101')
+      ORDER BY week_start ASC
+      `;
+  let rows: SparklineRow[];
+  try {
+    rows = (await query<SparklineRow>(text(true), params)).recordset;
+  } catch (err) {
+    if (!isMissingColumnError(err)) throw err;
+    rows = (await query<SparklineRow>(text(false), params)).recordset;
+  }
+  // Ignore rows without a valid week_start (defensive: a mocked/partial row).
+  rows = rows.filter((r) => r.week_start instanceof Date && !Number.isNaN(r.week_start.getTime()));
+  if (rows.length === 0) {
+    return { weeks: [], total: [], qualified: [], awaiting: [], flagged: [] };
+  }
+  // Fill gaps between the first and last week so the line shows the trend.
+  const weekMs = 7 * 24 * 60 * 60 * 1000;
+  const byWeek = new Map<number, SparklineRow>();
+  for (const r of rows) byWeek.set(r.week_start.getTime(), r);
+  const first = rows[0]!.week_start.getTime();
+  const last = rows[rows.length - 1]!.week_start.getTime();
+  const weeks: string[] = [];
+  const total: number[] = [];
+  const qualified: number[] = [];
+  const awaiting: number[] = [];
+  const flagged: number[] = [];
+  for (let t = first; t <= last; t += weekMs) {
+    const r = byWeek.get(t);
+    weeks.push(new Date(t).toISOString().slice(0, 10));
+    total.push(r?.total ?? 0);
+    qualified.push(r?.qualified ?? 0);
+    awaiting.push(r?.awaiting ?? 0);
+    flagged.push(r?.week_flagged ?? 0);
+  }
+  return { weeks, total, qualified, awaiting, flagged };
+}
+
 submissionsRouter.get("/summary", async (req, res, next) => {
   try {
     const auth = req.auth!;
@@ -571,6 +636,7 @@ submissionsRouter.get("/summary", async (req, res, next) => {
       );
       deleted = deletedResult.recordset[0]?.n ?? 0;
     }
+    const sparklines = await summarySparklines(clause, params);
     res.json({
       total: row?.total ?? 0,
       qualified: row?.qualified ?? 0,
@@ -578,7 +644,8 @@ submissionsRouter.get("/summary", async (req, res, next) => {
       flagged: row?.flagged ?? 0,
       reviewed: row?.reviewed ?? 0,
       duplicates: row?.duplicates ?? 0,
-      deleted
+      deleted,
+      sparklines
     });
   } catch (err) {
     next(err);

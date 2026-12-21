@@ -191,6 +191,7 @@ export function SubmissionsPage() {
           value={summary.data?.total}
           label="Submissions"
           sub={effectiveYear || "All years"}
+          sparkline={summary.data?.sparklines?.total}
           active={status === ""}
           onClick={() => resetToFirstPage(setStatus)("")}
         />
@@ -198,6 +199,7 @@ export function SubmissionsPage() {
           value={summary.data?.qualified}
           label="Qualified"
           sub="Marked Yes"
+          sparkline={summary.data?.sparklines?.qualified}
           active={status === "yes"}
           onClick={() => resetToFirstPage(setStatus)("yes")}
         />
@@ -205,6 +207,7 @@ export function SubmissionsPage() {
           value={summary.data?.awaiting}
           label="In Progress"
           sub="Qualified not set"
+          sparkline={summary.data?.sparklines?.awaiting}
           active={status === "pending"}
           onClick={() => resetToFirstPage(setStatus)("pending")}
         />
@@ -216,6 +219,7 @@ export function SubmissionsPage() {
               ? `${summary.data.reviewed.toLocaleString()} reviewed`
               : "Outside window or school unmatched"
           }
+          sparkline={summary.data?.sparklines?.flagged}
           accent
           active={status === "needs-review"}
           onClick={() => resetToFirstPage(setStatus)("needs-review")}
@@ -435,6 +439,7 @@ function Tile({
   sub,
   accent,
   active,
+  sparkline,
   onClick
 }: {
   value?: number;
@@ -442,6 +447,8 @@ function Tile({
   sub: string;
   accent?: boolean;
   active?: boolean;
+  /** Weekly counts for the sparkline (oldest → newest). */
+  sparkline?: number[];
   onClick?: () => void;
 }) {
   const cls = ["wcpss-tile", accent ? "wcpss-tile--accent" : "", active ? "is-active" : ""].filter(Boolean).join(" ");
@@ -454,11 +461,46 @@ function Tile({
         aria-pressed={active}
         title={onClick ? `Filter: ${label}` : undefined}
       >
-        <span className="wcpss-tile__value">{value === undefined ? "—" : value.toLocaleString()}</span>
-        <span className="wcpss-tile__label">{label}</span>
-        <span className="wcpss-tile__sub">{sub}</span>
+        <span className="wcpss-tile__text">
+          <span className="wcpss-tile__value">{value === undefined ? "—" : value.toLocaleString()}</span>
+          <span className="wcpss-tile__label">{label}</span>
+          <span className="wcpss-tile__sub">{sub}</span>
+        </span>
+        {sparkline && sparkline.length >= 2 && <Sparkline values={sparkline} accent={accent} />}
       </button>
     </div>
+  );
+}
+
+/** Small inline trend line (no chart library): a line with a soft area fill. */
+function Sparkline({ values, accent }: { values: number[]; accent?: boolean }) {
+  const width = 120;
+  const height = 40;
+  const pad = 3;
+  const max = Math.max(...values, 1);
+  const min = Math.min(...values, 0);
+  const span = max - min || 1;
+  const stepX = (width - pad * 2) / (values.length - 1);
+  const points = values.map((v, i) => {
+    const x = pad + i * stepX;
+    const y = height - pad - ((v - min) / span) * (height - pad * 2);
+    return { x, y };
+  });
+  const line = points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
+  const area = `${line} L${points[points.length - 1]!.x.toFixed(1)} ${height - pad} L${points[0]!.x.toFixed(1)} ${height - pad} Z`;
+  const stroke = accent ? "var(--wcpss-accent)" : "var(--wcpss-primary)";
+  const fill = accent ? "var(--wcpss-accent)" : "var(--wcpss-primary)";
+  return (
+    <svg
+      className="wcpss-tile__spark"
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+      role="img"
+      aria-label={`Weekly trend: ${values.join(", ")}`}
+    >
+      <path d={area} fill={fill} opacity={0.12} />
+      <path d={line} fill="none" stroke={stroke} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
   );
 }
 

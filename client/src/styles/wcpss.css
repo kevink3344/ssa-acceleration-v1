@@ -360,10 +360,11 @@
 /* ---------------------------------------------------------------------------
    9. Stat tiles (KPI grid)
    -------------------------------------------------------------------------- */
-.wcpss-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.wcpss-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 
 .wcpss-tile {
   position: relative;
+  min-width: 0;
   background: var(--wcpss-bg);
   border: 1px solid var(--wcpss-line);
   border-top: 3px solid var(--wcpss-primary);
@@ -376,11 +377,11 @@
    content must never be nested inside a button. */
 .wcpss-tile__main {
   display: flex;
-  flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  justify-content: space-between;
+  gap: 10px;
   width: 100%;
-  padding: 16px 42px 14px 16px;
+  padding: 16px 14px 14px 16px;
   font-family: var(--wcpss-font-main);
   color: inherit;
   text-align: left;
@@ -388,6 +389,22 @@
   border: 0;
   border-radius: var(--wcpss-radius);
   cursor: pointer;
+}
+.wcpss-tile__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.wcpss-tile__spark {
+  flex: 0 0 auto;
+  width: 84px;
+  height: 40px;
+  margin-top: 4px;
+  margin-bottom: 6px;
+  overflow: hidden;
 }
 .wcpss-tile__value {
   font-family: var(--wcpss-font-mono);
@@ -670,10 +687,12 @@
    17. Responsive
    -------------------------------------------------------------------------- */
 @media (max-width: 880px) {
-  .wcpss-tiles { grid-template-columns: repeat(2, 1fr); }
+  .wcpss-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wcpss-bar-row { grid-template-columns: 130px 1fr 64px; }
   .wcpss-search .wcpss-input { width: 100%; }
   .wcpss-search { flex: 1; }
+  /* Tiles are half-width here: shrink the sparkline so it still fits. */
+  .wcpss-tile__spark { width: 60px; height: 32px; }
 }
 @media (max-width: 620px) {
   .wcpss { --wcpss-gutter: 16px; }
@@ -681,6 +700,7 @@
   .wcpss-header-note { text-align: left; max-width: none; }
   .wcpss-tiles { grid-template-columns: 1fr; }
   .wcpss-row--between { align-items: stretch; }
+  .wcpss-tile__spark { width: 96px; height: 36px; }
 }
 
 /* ---------------------------------------------------------------------------

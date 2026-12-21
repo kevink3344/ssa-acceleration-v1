@@ -145,6 +145,14 @@ export function useSubmissions(filters: SubmissionFilters) {
   });
 }
 
+export interface SummarySparklines {
+  weeks: string[];
+  total: number[];
+  qualified: number[];
+  awaiting: number[];
+  flagged: number[];
+}
+
 export function useSubmissionSummary(schoolYear?: string) {
   return useQuery({
     queryKey: ["submissions", "summary", schoolYear ?? "all"],
@@ -157,6 +165,7 @@ export function useSubmissionSummary(schoolYear?: string) {
         reviewed: number;
         duplicates: number;
         deleted: number;
+        sparklines?: SummarySparklines;
       }>(
         `/api/submissions/summary${schoolYear ? `?schoolYear=${encodeURIComponent(schoolYear)}` : ""}`,
         { signal, token: getAccessToken() }
