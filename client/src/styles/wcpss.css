@@ -286,6 +286,8 @@
 
 .wcpss-checkbox { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--wcpss-ink); cursor: pointer; }
 .wcpss-checkbox input { width: 16px; height: 16px; accent-color: var(--wcpss-primary); flex: 0 0 auto; }
+.wcpss-calendar-types { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 14px; }
+.wcpss-calendar-types .wcpss-checkbox { min-width: 0; }
 
 /* ---------------------------------------------------------------------------
    7. Card

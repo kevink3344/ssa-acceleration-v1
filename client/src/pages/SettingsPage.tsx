@@ -142,7 +142,7 @@ function RangeFields({
       </div>
       <div className="wcpss-field">
         <span className="wcpss-label">Calendar types</span>
-        <div className="wcpss-row" style={{ gap: "6px 14px" }}>
+        <div className="wcpss-calendar-types">
           {CALENDAR_TYPE_OPTIONS.map((type) => (
             <label key={type} className="wcpss-checkbox">
               <input
