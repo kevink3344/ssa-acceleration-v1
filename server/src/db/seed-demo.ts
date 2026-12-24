@@ -122,7 +122,8 @@ export async function seedDemoData(): Promise<{ created: number; skipped: number
         schoolId: school.id,
         schoolMatchMethod: "manual",
         schoolNameRaw: school.name,
-        receivedAt: new Date(sample.receivedAt)
+        receivedAt: new Date(sample.receivedAt),
+        recordMode: "test"
       }
     );
 

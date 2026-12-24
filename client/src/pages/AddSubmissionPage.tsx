@@ -10,7 +10,7 @@ const GRADES = ["Kindergarten", "1st", "2nd", "3rd", "4th", "5th", "6th", "7th"]
 
 export function AddSubmissionPage() {
   const navigate = useNavigate();
-  const { user, isStaff } = useAuth();
+  const { user, isStaff, isAdmin } = useAuth();
   const schools = useSchools();
   const windows = useWindows();
   const create = useCreateSubmission();
@@ -26,7 +26,8 @@ export function AddSubmissionPage() {
     parentName: "",
     email: "",
     requestArea: "Math",
-    homeroomTeacher: ""
+    homeroomTeacher: "",
+    testRecord: false
   });
   const [touched, setTouched] = useState(false);
 
@@ -250,6 +251,17 @@ export function AddSubmissionPage() {
               already exists.
             </div>
           </div>
+
+          {isAdmin && (
+            <label className="wcpss-checkbox">
+              <input
+                type="checkbox"
+                checked={Boolean(form.testRecord)}
+                onChange={(e) => update("testRecord", e.target.checked)}
+              />
+              Mark as test record (hidden from staff; visible to SSA administrators)
+            </label>
+          )}
         </div>
         <div className="wcpss-card__foot">
           <span>

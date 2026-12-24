@@ -69,6 +69,28 @@ const DEFAULT_SAMPLE_PAYLOAD = '{"studentId":"4196783473"}';
 const KEYS_SQL = SETTINGS.map((s) => `'${s.key}'`).join(", ");
 const AUTO_APPROVE_KEYS_SQL = `'auto_approve_registrations', 'auto_approve_until'`;
 const NAV_KEYS_SQL = `'nav_show_school_matching', 'nav_show_build_plan'`;
+const TEST_MODE_KEYS_SQL = `'test_mode'`;
+
+/**
+ * Test mode: while on, new manual submissions are marked as test records
+ * (`record_mode = 'test'`), which staff cannot see. Off by default.
+ */
+async function readTestMode(): Promise<boolean> {
+  const rows = await query<{ setting_key: string; setting_value: string | null }>(
+    `SELECT setting_key, setting_value FROM dbo.settings WHERE setting_key IN (${TEST_MODE_KEYS_SQL})`
+  );
+  return rows.recordset[0]?.setting_value === "1";
+}
+
+/** True when an administrator has switched test mode on (used by manual intake). */
+export async function isTestModeEnabled(): Promise<boolean> {
+  try {
+    return await readTestMode();
+  } catch (err) {
+    logger.error({ err }, "Could not read the test mode setting");
+    return false;
+  }
+}
 
 /** Sidebar menu items an administrator can show or hide under Settings. */
 export type NavToggleKey = "showSchoolMatching" | "showBuildPlan";
@@ -164,6 +186,7 @@ const updateSchema = z
     autoApproveRegistrations: z.boolean().optional(),
     showSchoolMatching: z.boolean().optional(),
     showBuildPlan: z.boolean().optional(),
+    testMode: z.boolean().optional(),
     autoApproveUntil: z
       .string()
       .trim()
@@ -211,6 +234,7 @@ settingsRouter.get("/", async (_req, res, next) => {
     const map = await readSettings();
     const autoApprove = await readAutoApprove();
     const navigation = await readNavToggles();
+    const testMode = await readTestMode();
     res.json({
       settings: {
         ...toApi(map),
@@ -218,6 +242,7 @@ settingsRouter.get("/", async (_req, res, next) => {
         autoApproveUntil: autoApprove.until,
         autoApproveActive: autoApprove.active,
         ...navigation,
+        testMode,
         updatedAt: await lastUpdated()
       }
     });
@@ -263,6 +288,7 @@ settingsRouter.put("/", validateBody(updateSchema), async (req, res, next) => {
     const before = toApi(await readSettings());
     const beforeAuto = await readAutoApprove();
     const beforeNav = await readNavToggles();
+    const beforeTestMode = await readTestMode();
     const userId = req.auth!.userId;
 
     if (body.studentIdWebhookUrl !== undefined) {
@@ -293,10 +319,14 @@ settingsRouter.put("/", validateBody(updateSchema), async (req, res, next) => {
         await upsert(toggle.settingKey, body[toggle.apiKey] ? "1" : "0", userId);
       }
     }
+    if (body.testMode !== undefined) {
+      await upsert("test_mode", body.testMode ? "1" : "0", userId);
+    }
 
     const after = toApi(await readSettings());
     const afterAuto = await readAutoApprove();
     const afterNav = await readNavToggles();
+    const afterTestMode = await readTestMode();
     await audit(
       {
         actorUserId: userId,
@@ -340,6 +370,21 @@ settingsRouter.put("/", validateBody(updateSchema), async (req, res, next) => {
         (err) => logger.error({ err }, "Audit write failed for navigation settings update")
       );
     }
+    if (body.testMode !== undefined) {
+      await audit(
+        {
+          actorUserId: userId,
+          actorLabel: req.auth!.email,
+          action: "settings.test_mode_updated",
+          entityType: "settings",
+          entityId: "test_mode",
+          before: { testMode: beforeTestMode },
+          after: { testMode: afterTestMode },
+          ip: clientIp(req)
+        },
+        (err) => logger.error({ err }, "Audit write failed for test mode settings update")
+      );
+    }
     res.json({
       settings: {
         ...after,
@@ -347,6 +392,7 @@ settingsRouter.put("/", validateBody(updateSchema), async (req, res, next) => {
         autoApproveUntil: afterAuto.until,
         autoApproveActive: afterAuto.active,
         ...afterNav,
+        testMode: afterTestMode,
         updatedAt: await lastUpdated()
       }
     });

@@ -120,6 +120,19 @@ export function ReviewedPill({ submission }: { submission: Pick<Submission, "rev
   );
 }
 
+/** Small "Test" marker for a test record (SSA administrators only). */
+export function TestPill({ submission }: { submission: Pick<Submission, "recordMode"> }) {
+  if (submission.recordMode !== "test") return null;
+  return (
+    <span
+      className="wcpss-pill wcpss-pill--vacant test-pill"
+      title="Test record — hidden from staff"
+    >
+      Test
+    </span>
+  );
+}
+
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }

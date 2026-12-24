@@ -246,6 +246,8 @@ export interface SettingsInfo {
   /** Optional sidebar menu items, toggled under Settings → Navigation. */
   showSchoolMatching: boolean;
   showBuildPlan: boolean;
+  /** While on, new manual submissions are marked as test records. */
+  testMode: boolean;
   updatedAt: string | null;
 }
 

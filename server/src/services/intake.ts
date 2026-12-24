@@ -6,6 +6,7 @@ import { validateInBackground } from "./student-id.js";
 import { recordActivityEvent, recordAddedLabel } from "./activity.js";
 import { findDuplicate } from "./duplicates.js";
 import { notifySchoolStaff, notifySsStaff } from "./notifications.js";
+import { isMissingColumnError } from "./submission-review.js";
 import type { SubmissionInput } from "./submission-schemas.js";
 
 export interface IntakeResult {
@@ -84,6 +85,8 @@ export async function createSubmission(
     receivedAt?: Date;
     /** Where a webhook submission came from (form / api / test / replay). */
     origin?: string | null;
+    /** Test records are hidden from staff; production is the default. */
+    recordMode?: "production" | "test";
   }
 ): Promise<IntakeResult> {
   const receivedAt = options.receivedAt ?? new Date();
@@ -128,38 +131,8 @@ export async function createSubmission(
   await tx.begin();
   let inserted: { id: number } | undefined;
   try {
-    const result = await tx
-      .request()
-      .input("publicId", publicId)
-      .input("formId", form?.id ?? null)
-      .input("formKey", options.formKey ?? form?.form_key ?? null)
-      .input("schoolId", schoolId)
-      .input("schoolNameRaw", (options.schoolNameRaw ?? input.schoolName).trim())
-      .input("matchMethod", matchMethod)
-      .input("matchConfidence", matchConfidence)
-      .input("schoolYear", year)
-      .input("calendarType", input.calendarType)
-      .input("calendarGroup", group)
-      .input("schoolLevel", input.schoolLevel)
-      .input("firstName", input.studentFirstName)
-      .input("lastName", input.studentLastName)
-      .input("gradeLevel", input.studentGradeLevel)
-      .input("studentId", input.studentId)
-      .input("parentName", input.parentName)
-      .input("email", input.email)
-      .input("requestArea", input.requestArea)
-      .input("homeroom", input.homeroomTeacher)
-      .input("isDuplicate", duplicateOf !== null)
-      .input("duplicateOfId", duplicateOf)
-      .input("windowStatus", windowStatus)
-      .input("windowId", window?.id ?? null)
-      .input("windowRangeId", range?.id ?? null)
-      .input("exceptionWindowId", exception?.id ?? null)
-      .input("receivedAt", receivedAt)
-      .input("source", options.source)
-      .input("createdBy", options.createdByUserId ?? null)
-      .query<{ id: number }>(
-        `
+    const recordMode = options.recordMode ?? "production";
+    const insertColumns = `
         SET NOCOUNT ON;
         DECLARE @out TABLE (id INT);
         INSERT INTO dbo.submissions (
@@ -167,7 +140,8 @@ export async function createSubmission(
           school_year, calendar_type, calendar_group, school_level,
           student_first_name, student_last_name, student_grade_level, student_id,
           parent_name, email, request_area, homeroom_teacher,
-          is_duplicate, duplicate_of_id, window_status, window_id, window_range_id, exception_window_id, received_at, source, created_by_user_id
+          is_duplicate, duplicate_of_id, window_status, window_id, window_range_id, exception_window_id, received_at, source, created_by_user_id,
+          record_mode
         )
         OUTPUT INSERTED.id INTO @out (id)
         VALUES (
@@ -175,12 +149,55 @@ export async function createSubmission(
           @schoolYear, @calendarType, @calendarGroup, @schoolLevel,
           @firstName, @lastName, @gradeLevel, @studentId,
           @parentName, @email, @requestArea, @homeroom,
-          @isDuplicate, @duplicateOfId, @windowStatus, @windowId, @windowRangeId, @exceptionWindowId, @receivedAt, @source, @createdBy
+          @isDuplicate, @duplicateOfId, @windowStatus, @windowId, @windowRangeId, @exceptionWindowId, @receivedAt, @source, @createdBy,
+          @recordMode
         );
         SELECT id FROM @out;
-        `
-      );
-    inserted = result.recordset[0];
+    `;
+    const insertWithoutMode = insertColumns
+      .replace(", source, created_by_user_id,\n          record_mode", ", source, created_by_user_id")
+      .replace(", @source, @createdBy,\n          @recordMode", ", @source, @createdBy");
+    const insert = async (sql: string, withMode: boolean) => {
+      const request = tx
+        .request()
+        .input("publicId", publicId)
+        .input("formId", form?.id ?? null)
+        .input("formKey", options.formKey ?? form?.form_key ?? null)
+        .input("schoolId", schoolId)
+        .input("schoolNameRaw", (options.schoolNameRaw ?? input.schoolName).trim())
+        .input("matchMethod", matchMethod)
+        .input("matchConfidence", matchConfidence)
+        .input("schoolYear", year)
+        .input("calendarType", input.calendarType)
+        .input("calendarGroup", group)
+        .input("schoolLevel", input.schoolLevel)
+        .input("firstName", input.studentFirstName)
+        .input("lastName", input.studentLastName)
+        .input("gradeLevel", input.studentGradeLevel)
+        .input("studentId", input.studentId)
+        .input("parentName", input.parentName)
+        .input("email", input.email)
+        .input("requestArea", input.requestArea)
+        .input("homeroom", input.homeroomTeacher)
+        .input("isDuplicate", duplicateOf !== null)
+        .input("duplicateOfId", duplicateOf)
+        .input("windowStatus", windowStatus)
+        .input("windowId", window?.id ?? null)
+        .input("windowRangeId", range?.id ?? null)
+        .input("exceptionWindowId", exception?.id ?? null)
+        .input("receivedAt", receivedAt)
+        .input("source", options.source)
+        .input("createdBy", options.createdByUserId ?? null);
+      if (withMode) request.input("recordMode", recordMode);
+      return request.query<{ id: number }>(sql);
+    };
+    try {
+      inserted = (await insert(insertColumns, true)).recordset[0];
+    } catch (err) {
+      // record_mode (026) may not exist yet: insert without it so intake still works.
+      if (!isMissingColumnError(err)) throw err;
+      inserted = (await insert(insertWithoutMode, false)).recordset[0];
+    }
     await tx.commit();
   } catch (err) {
     await tx.rollback().catch(() => undefined);

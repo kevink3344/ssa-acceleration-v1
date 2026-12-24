@@ -19,6 +19,7 @@ import {
   QualifiedPill,
   ReviewedPill,
   StatusPill,
+  TestPill,
   VerifiedMark,
   formatDate,
   rowClass
@@ -31,7 +32,7 @@ const CALENDAR_FILTERS = [
 ];
 
 export function SubmissionsPage() {
-  const { user, isStaff } = useAuth();
+  const { user, isStaff, isAdmin } = useAuth();
   // SSA staff/admin see 50 rows per page (bigger result sets); school staff 25.
   const pageSize = isStaff ? 50 : 25;
   const windows = useWindows();
@@ -49,6 +50,7 @@ export function SubmissionsPage() {
   const [grade, setGrade] = useState<string>("");
   const [status, setStatus] = useState<string>("");
   const [query, setQuery] = useState("");
+  const [showTest, setShowTest] = useState(true);
   const [sort, setSort] = useState<"received" | "student" | "school">("received");
   const [dir, setDir] = useState<"asc" | "desc">("desc");
   const [page, setPage] = useState(1);
@@ -87,12 +89,14 @@ export function SubmissionsPage() {
       qualified: status === "yes" || status === "pending" ? status : undefined,
       flagged: status === "flagged" ? true : status === "needs-review" ? "needs-review" : undefined,
       reviewed: status === "reviewed" ? true : undefined,
+      // SSA admins can hide test records; staff never receive them.
+      testRecords: isAdmin && !showTest ? "exclude" : undefined,
       sort,
       dir,
       page,
       limit: pageSize
     }),
-    [effectiveYear, schoolId, area, calendar, grade, query, status, sort, dir, page, pageSize]
+    [effectiveYear, schoolId, area, calendar, grade, query, status, showTest, isAdmin, sort, dir, page, pageSize]
   );
 
   const list = useSubmissions(filters);
@@ -266,6 +270,16 @@ export function SubmissionsPage() {
           />
         </div>
         <div className="spacer" style={{ flex: 1 }} />
+        {isAdmin && (
+          <label className="wcpss-checkbox" title="Test records are only visible to SSA administrators">
+            <input
+              type="checkbox"
+              checked={showTest}
+              onChange={(e) => resetToFirstPage(setShowTest)(e.target.checked)}
+            />
+            Show test records
+          </label>
+        )}
         <button
           className="wcpss-btn wcpss-btn--ghost"
           onClick={async () => {
@@ -394,6 +408,7 @@ export function SubmissionsPage() {
                 <td data-label="Status">
                   <StatusPill submission={s} />
                   <ReviewedPill submission={s} />
+                  {isAdmin && <TestPill submission={s} />}
                 </td>
                 <td data-label="Qualified">
                   <QualifiedPill value={s.qualified} />

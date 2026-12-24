@@ -21,6 +21,7 @@ import {
   studentIdCheckLabel
 } from "../services/activity.js";
 import {
+  deletedAttachmentIdsForTestRecords,
   findAttachment,
   findAttachmentWithContent,
   insertAttachment,
@@ -45,6 +46,8 @@ import { findDuplicate } from "../services/duplicates.js";
 import { deriveEditEffects } from "../services/submission-edit.js";
 import { canAccessSchool } from "../services/submission-scope.js";
 import { flagReasonChanged, isMissingColumnError } from "../services/submission-review.js";
+import { canSeeTestRecords, isTestRecord, recordModeFilter } from "../services/record-mode.js";
+import { isTestModeEnabled } from "./settings.js";
 import { canShareWith, shareNotificationBody, submissionLinkPath } from "../services/submission-share.js";
 import { PdfBuilder, truncate } from "../services/pdf.js";
 
@@ -96,6 +99,7 @@ interface SubmissionRow {
   reviewed_at: Date | null;
   reviewed_by_user_id: number | null;
   reviewed_by_name: string | null;
+  record_mode: string | null;
   deleted_at: Date | null;
   deleted_by_user_id: number | null;
   deleted_by_name: string | null;
@@ -274,6 +278,26 @@ async function selectSubmissions(
   throw lastError;
 }
 
+/** Drops the test-record predicate from a WHERE clause (record_mode may not exist yet). */
+function withoutRecordMode(clause: string): string {
+  return clause.replace(/ AND \(s\.record_mode IS NULL OR s\.record_mode = 'production'\)/g, "");
+}
+
+/** Runs a selectSubmissions build, retrying without the record_mode predicate when the column is missing. */
+async function selectSubmissionsWithMode<T>(
+  clause: string,
+  build: (clause: string) => Promise<T>
+): Promise<T> {
+  try {
+    return await build(clause);
+  } catch (err) {
+    if (!isMissingColumnError(err)) throw err;
+    const fallback = withoutRecordMode(clause);
+    if (fallback === clause) throw err;
+    return build(fallback);
+  }
+}
+
 function toApi(row: SubmissionRow) {
   return {
     id: row.id,
@@ -319,6 +343,7 @@ function toApi(row: SubmissionRow) {
     reviewedAt: row.reviewed_at?.toISOString() ?? null,
     reviewedByUserId: row.reviewed_by_user_id ?? null,
     reviewedByName: row.reviewed_by_name ?? null,
+    recordMode: isTestRecord(row) ? "test" : "production",
     deletedAt: row.deleted_at?.toISOString() ?? null,
     deletedByUserId: row.deleted_by_user_id ?? null,
     deletedByName: row.deleted_by_name ?? null,
@@ -373,6 +398,11 @@ function assertScope(row: SubmissionRow, req: Request): void {
   if (!canAccessSchool(req.auth!, row.school_id)) {
     throw new HttpError(403, "OUT_OF_SCOPE", "You can only access your own school.");
   }
+  // Test records are hidden from everyone except SSA administrators, including
+  // when reached directly by id (a link, a notification, a stale tab).
+  if (isTestRecord(row) && !canSeeTestRecords(req.auth!)) {
+    throw new HttpError(404, "NOT_FOUND", "Submission not found.");
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -385,6 +415,14 @@ submissionsRouter.get("/", async (req, res, next) => {
     const { limit, offset } = pagination(req, isSsa(auth) ? 50 : 25, 100);
     const where: string[] = ["s.deleted_at IS NULL"];
     const params: Record<string, string | number | boolean> = {};
+
+    // Test records are hidden from everyone except SSA administrators, who may
+    // also hide them explicitly with testRecords=exclude.
+    const modeFilter = recordModeFilter(auth);
+    if (modeFilter) where.push(modeFilter);
+    else if (req.query["testRecords"] === "exclude") {
+      where.push("(s.record_mode IS NULL OR s.record_mode = 'production')");
+    }
 
     // School scoping is enforced here, not in the UI.
     if (auth.role === "school_staff") {
@@ -471,15 +509,26 @@ submissionsRouter.get("/", async (req, res, next) => {
       // migrations: degrade gracefully when either is missing.
       if (!isMissingColumnError(err)) throw err;
       const withoutReview = clause.replace(/s\.reviewed_at/g, "NULL");
+      const withoutReviewAndMode = withoutRecordMode(withoutReview);
+      const pageRowsWithMode = async (whereClause: string, selectClause: string) => {
+        try {
+          return await pageRows(whereClause, selectClause);
+        } catch (err2) {
+          if (!isMissingColumnError(err2)) throw err2;
+          const fallback = withoutRecordMode(whereClause);
+          if (fallback === whereClause) throw err2;
+          return pageRows(fallback, selectClause);
+        }
+      };
       try {
-        result = await pageRows(clause, SELECT_SUBMISSION_WITHOUT_RECYCLE);
+        result = await pageRowsWithMode(clause, SELECT_SUBMISSION_WITHOUT_RECYCLE);
       } catch (err2) {
         if (!isMissingColumnError(err2)) throw err2;
         try {
-          result = await pageRows(withoutReview, SELECT_SUBMISSION_WITHOUT_REVIEW);
+          result = await pageRowsWithMode(withoutReview, SELECT_SUBMISSION_WITHOUT_REVIEW);
         } catch (err3) {
           if (!isMissingColumnError(err3)) throw err3;
-          result = await pageRows(withoutReview, SELECT_SUBMISSION_WITHOUT_REVIEW_OR_RECYCLE);
+          result = await pageRows(withoutReviewAndMode, SELECT_SUBMISSION_WITHOUT_REVIEW_OR_RECYCLE);
         }
       }
     }
@@ -614,6 +663,8 @@ submissionsRouter.get("/summary", async (req, res, next) => {
     const schoolYear = typeof req.query["schoolYear"] === "string" ? req.query["schoolYear"] : null;
     const params: Record<string, string | number> = {};
     const where: string[] = ["deleted_at IS NULL"];
+    const modeFilter = recordModeFilter(auth, "submissions");
+    if (modeFilter) where.push(modeFilter);
     if (auth.role === "school_staff") {
       where.push("school_id = @scopeSchool");
       params["scopeSchool"] = auth.schoolId ?? -1;
@@ -623,7 +674,19 @@ submissionsRouter.get("/summary", async (req, res, next) => {
       params["schoolYear"] = schoolYear;
     }
     const clause = where.join(" AND ");
-    const result = await summaryCounts(clause, params);
+    // record_mode (026) may not exist yet: retry without the test-record
+    // predicate so the page still loads before the migration runs.
+    const withoutMode = clause.replace(/ AND \(submissions\.record_mode IS NULL OR submissions\.record_mode = 'production'\)/g, "");
+    const run = async <T>(fn: (c: string) => Promise<T>): Promise<T> => {
+      try {
+        return await fn(clause);
+      } catch (err) {
+        if (!isMissingColumnError(err)) throw err;
+        if (withoutMode === clause) throw err;
+        return fn(withoutMode);
+      }
+    };
+    const result = await run((c) => summaryCounts(c, params));
     const row = result.recordset[0];
     // The Recycle Bin count is SSA-only (it spans every school's binned rows).
     let deleted = 0;
@@ -636,7 +699,7 @@ submissionsRouter.get("/summary", async (req, res, next) => {
       );
       deleted = deletedResult.recordset[0]?.n ?? 0;
     }
-    const sparklines = await summarySparklines(clause, params);
+    const sparklines = await run((c) => summarySparklines(c, params));
     res.json({
       total: row?.total ?? 0,
       qualified: row?.qualified ?? 0,
@@ -662,9 +725,17 @@ submissionsRouter.get(
     try {
       const { limit, offset } = pagination(req, 25, 100);
       const { rows, total } = await listDeletedAttachments(limit, offset);
+      // Test records are hidden from everyone except SSA administrators.
+      let visible = rows;
+      let visibleTotal = total;
+      if (!canSeeTestRecords(req.auth!)) {
+        const hidden = new Set(await deletedAttachmentIdsForTestRecords().catch(() => [] as number[]));
+        visible = rows.filter((r) => !hidden.has(r.id));
+        visibleTotal = Math.max(0, total - hidden.size);
+      }
       res.json({
-        attachments: rows.map(toAttachmentMeta),
-        total,
+        attachments: visible.map(toAttachmentMeta),
+        total: visibleTotal,
         page: Math.floor(offset / limit) + 1,
         limit
       });
@@ -682,6 +753,10 @@ submissionsRouter.get("/recycle-bin", requireRole("ssa_admin", "ssa_staff"), asy
     const { limit, offset } = pagination(req, 25, 100);
     const where: string[] = ["s.deleted_at IS NOT NULL"];
     const params: Record<string, string | number | boolean> = {};
+
+    // Test records are hidden from everyone except SSA administrators.
+    const modeFilter = recordModeFilter(req.auth!);
+    if (modeFilter) where.push(modeFilter);
 
     if (typeof req.query["schoolId"] === "string" && req.query["schoolId"]) {
       where.push("s.school_id = @schoolId");
@@ -703,15 +778,16 @@ submissionsRouter.get("/recycle-bin", requireRole("ssa_admin", "ssa_staff"), asy
     }
 
     const clause = where.join(" AND ");
-    const total = await query<{ n: number }>(
-      `SELECT COUNT(*) AS n FROM dbo.submissions s WHERE ${clause}`,
-      params
+    const total = await selectSubmissionsWithMode(clause, (c) =>
+      query<{ n: number }>(`SELECT COUNT(*) AS n FROM dbo.submissions s WHERE ${c}`, params)
     );
-    const rows = await selectSubmissions((select) => ({
-      text: `${select} WHERE ${clause} ORDER BY s.deleted_at DESC, s.id DESC
+    const rows = await selectSubmissionsWithMode(clause, (c) =>
+      selectSubmissions((select) => ({
+        text: `${select} WHERE ${c} ORDER BY s.deleted_at DESC, s.id DESC
          OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`,
-      params: { ...params, offset, limit }
-    }));
+        params: { ...params, offset, limit }
+      }))
+    );
 
     res.json({
       submissions: rows.recordset.map(toApi),
@@ -742,6 +818,13 @@ function exportWhere(req: Request): { clause: string; params: Record<string, str
   const auth = req.auth!;
   const params: Record<string, string | number> = {};
   const where: string[] = ["s.deleted_at IS NULL"];
+  // Test records are hidden from everyone except SSA administrators, who may
+  // also hide them explicitly with testRecords=exclude.
+  const modeFilter = recordModeFilter(auth);
+  if (modeFilter) where.push(modeFilter);
+  else if (req.query["testRecords"] === "exclude") {
+    where.push("(s.record_mode IS NULL OR s.record_mode = 'production')");
+  }
   if (auth.role === "school_staff") {
     where.push("s.school_id = @scopeSchool");
     params["scopeSchool"] = auth.schoolId ?? -1;
@@ -794,10 +877,12 @@ function exportWhere(req: Request): { clause: string; params: Record<string, str
 submissionsRouter.get("/export.csv", async (req, res, next) => {
   try {
     const { clause, params } = exportWhere(req);
-    const rows = await selectSubmissions((select) => ({
-      text: `${select} WHERE ${clause} ORDER BY s.received_at DESC`,
-      params
-    }));
+    const rows = await selectSubmissionsWithMode(clause, (c) =>
+      selectSubmissions((select) => ({
+        text: `${select} WHERE ${c} ORDER BY s.received_at DESC`,
+        params
+      }))
+    );
 
     const header = [
       "Public ID",
@@ -871,10 +956,12 @@ submissionsRouter.get("/export.csv", async (req, res, next) => {
 submissionsRouter.get("/export.pdf", async (req, res, next) => {
   try {
     const { clause, params } = exportWhere(req);
-    const rows = await selectSubmissions((select) => ({
-      text: `${select} WHERE ${clause} ORDER BY s.received_at DESC`,
-      params
-    }));
+    const rows = await selectSubmissionsWithMode(clause, (c) =>
+      selectSubmissions((select) => ({
+        text: `${select} WHERE ${c} ORDER BY s.received_at DESC`,
+        params
+      }))
+    );
 
     const pdf = new PdfBuilder();
     const pageWidth = 842;
@@ -1027,13 +1114,17 @@ submissionsRouter.get("/years", async (req, res, next) => {
     const auth = req.auth!;
     const params: Record<string, number> = {};
     let clause = "deleted_at IS NULL";
+    const modeFilter = recordModeFilter(auth, "submissions");
+    if (modeFilter) clause += ` AND ${modeFilter}`;
     if (auth.role === "school_staff") {
       clause += " AND school_id = @scopeSchool";
       params["scopeSchool"] = auth.schoolId ?? -1;
     }
-    const rows = await query<{ school_year: string }>(
-      `SELECT DISTINCT school_year FROM dbo.submissions WHERE ${clause} ORDER BY school_year DESC`,
-      params
+    const rows = await selectSubmissionsWithMode(clause, (c) =>
+      query<{ school_year: string }>(
+        `SELECT DISTINCT school_year FROM dbo.submissions WHERE ${c} ORDER BY school_year DESC`,
+        params
+      )
     );
     res.json({ years: rows.recordset.map((r) => r.school_year) });
   } catch (err) {
@@ -1203,7 +1294,11 @@ submissionsRouter.post("/", requireRole("ssa_admin", "ssa_staff", "school_staff"
         createdByUserId: req.auth!.userId,
         schoolId: schoolRow.id,
         schoolMatchMethod: "manual",
-        schoolNameRaw: schoolRow.name
+        schoolNameRaw: schoolRow.name,
+        // Only an SSA administrator may create a test record. Test mode (Settings)
+        // marks every new manual submission as test; the checkbox can override.
+        recordMode:
+          canSeeTestRecords(auth) && (body.testRecord ?? (await isTestModeEnabled())) ? "test" : "production"
       }
     );
 
@@ -1423,6 +1518,7 @@ submissionsRouter.post(
   async (req, res, next) => {
     try {
       const row = await loadSubmission(parseIdParam(req));
+      assertScope(row, req);
       const attachmentId = parseIdParam(req, "attachmentId");
       await restoreAttachment(row.id, attachmentId);
       await audit(
@@ -1451,6 +1547,7 @@ submissionsRouter.delete(
   async (req, res, next) => {
     try {
       const row = await loadSubmission(parseIdParam(req));
+      assertScope(row, req);
       const attachmentId = parseIdParam(req, "attachmentId");
       await purgeAttachment(row.id, attachmentId);
       await audit(
@@ -1535,6 +1632,9 @@ submissionsRouter.post("/:id/restore", requireRole("ssa_admin", "ssa_staff"), as
   try {
     const auth = req.auth!;
     const row = await loadDeletedSubmission(parseIdParam(req));
+    if (isTestRecord(row) && !canSeeTestRecords(auth)) {
+      throw new HttpError(404, "NOT_FOUND", "Submission not found.");
+    }
     const actorLabel = `${auth.firstName} ${auth.lastName}`.trim();
 
     try {
@@ -1587,6 +1687,9 @@ submissionsRouter.delete("/:id/permanent", requireRole("ssa_admin", "ssa_staff")
   try {
     const auth = req.auth!;
     const row = await loadDeletedSubmission(parseIdParam(req));
+    if (isTestRecord(row) && !canSeeTestRecords(auth)) {
+      throw new HttpError(404, "NOT_FOUND", "Submission not found.");
+    }
 
     // Child rows with a non-cascading FK must go before the submission itself.
     // notifications cascade; webhook_events and audit_log are append-only logs.

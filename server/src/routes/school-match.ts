@@ -7,6 +7,7 @@ import { clientIp, requireAuth, requireRole } from "../middleware/auth.js";
 import { HttpError } from "../middleware/errors.js";
 import { parseIdParam, validateBody } from "../middleware/validate.js";
 import { matchSchool, queueMatchReview, rememberAlias, type MatchMethod } from "../services/school-match.js";
+import { isMissingColumnError } from "../services/submission-review.js";
 
 export const schoolMatchRouter: Router = Router();
 
@@ -196,11 +197,20 @@ schoolMatchRouter.get("/aliases", async (_req, res, next) => {
 });
 
 // Re-queue any submission whose school is still unresolved so an admin can fix it.
+// Test records are skipped: they are hidden from staff and not worth matching.
 schoolMatchRouter.post("/requeue-unresolved", async (req, res, next) => {
   try {
-    const rows = await query<{ id: number; school_name_raw: string }>(
-      `SELECT id, school_name_raw FROM dbo.submissions WHERE school_id IS NULL AND deleted_at IS NULL`
-    );
+    const select = (withMode: boolean) =>
+      `SELECT id, school_name_raw FROM dbo.submissions WHERE school_id IS NULL AND deleted_at IS NULL${
+        withMode ? " AND (record_mode IS NULL OR record_mode = 'production')" : ""
+      }`;
+    let rows: { recordset: Array<{ id: number; school_name_raw: string }> };
+    try {
+      rows = await query<{ id: number; school_name_raw: string }>(select(true));
+    } catch (err) {
+      if (!isMissingColumnError(err)) throw err;
+      rows = await query<{ id: number; school_name_raw: string }>(select(false));
+    }
     for (const row of rows.recordset) {
       const result = await matchSchool(row.school_name_raw);
       await queueMatchReview(row.school_name_raw, result, row.id);

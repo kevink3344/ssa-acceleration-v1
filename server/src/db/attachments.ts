@@ -161,3 +161,16 @@ export async function listDeletedAttachments(limit: number, offset: number): Pro
   );
   return { rows: rows.recordset, total: total.recordset[0]?.n ?? 0 };
 }
+
+/**
+ * Soft-deleted attachments whose parent submission is hidden from the caller
+ * (test records for non-admins). Returns the attachment ids to drop.
+ */
+export async function deletedAttachmentIdsForTestRecords(): Promise<number[]> {
+  const result = await query<{ id: number }>(
+    `SELECT a.id FROM dbo.submission_attachments a
+     JOIN dbo.submissions s ON s.id = a.submission_id
+     WHERE a.deleted_at IS NOT NULL AND s.record_mode = 'test'`
+  );
+  return result.recordset.map((r) => r.id);
+}

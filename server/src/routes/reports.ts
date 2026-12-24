@@ -22,6 +22,8 @@ function buildScope(req: { auth?: { role: string; schoolId: number | null }; que
   const auth = req.auth!;
   const where: string[] = ["s.deleted_at IS NULL"];
   const params: Record<string, string | number> = {};
+  // Test records are excluded from every report, including for SSA admins.
+  where.push("(s.record_mode IS NULL OR s.record_mode = 'production')");
   if (auth.role === "school_staff") {
     where.push("s.school_id = @scopeSchool");
     params["scopeSchool"] = auth.schoolId ?? -1;

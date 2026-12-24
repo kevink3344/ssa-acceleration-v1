@@ -96,7 +96,9 @@ export const manualSubmissionSchema = z.object({
   parentName: z.string().trim().min(1).max(200),
   email: z.string().trim().toLowerCase().email().max(256),
   requestArea: z.enum(["Math", "ELA"]),
-  homeroomTeacher: z.string().trim().max(200).optional()
+  homeroomTeacher: z.string().trim().max(200).optional(),
+  /** SSA administrators only: mark this record as a test record (hidden from staff). */
+  testRecord: z.boolean().optional()
 });
 
 export type ManualSubmission = z.infer<typeof manualSubmissionSchema>;

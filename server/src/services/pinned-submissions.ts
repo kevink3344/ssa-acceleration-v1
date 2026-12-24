@@ -1,6 +1,7 @@
 import { ensureSchema, FeatureStorageNotReadyError, listValues } from "../db/feature-storage.js";
 import { deleteValue } from "../db/feature-storage.js";
 import { query } from "../db/pool.js";
+import { isMissingColumnError } from "./submission-review.js";
 import type { FeatureSchema, FeatureSchemaInput, FeatureValue } from "./feature-schema.js";
 import { upsertFeatureValue } from "./feature-values.js";
 
@@ -92,12 +93,20 @@ export async function listPinnedSubmissions(ownerId: string): Promise<PinnedSubm
       params[key] = id;
       return `@${key}`;
     });
-    const rows = await query<SubmissionDisplayRow>(
+    const select = (withMode: boolean) =>
       `SELECT s.id, s.public_id, s.student_first_name, s.student_last_name, sc.name AS school_name, s.school_name_raw
        FROM dbo.submissions s LEFT JOIN dbo.schools sc ON sc.id = s.school_id
-       WHERE s.id IN (${placeholders.join(", ")}) AND s.deleted_at IS NULL`,
-      params
-    );
+       WHERE s.id IN (${placeholders.join(", ")}) AND s.deleted_at IS NULL${
+         withMode ? " AND (s.record_mode IS NULL OR s.record_mode = 'production')" : ""
+       }`;
+    let rows: { recordset: SubmissionDisplayRow[] };
+    try {
+      rows = await query<SubmissionDisplayRow>(select(true), params);
+    } catch (err) {
+      // record_mode (026) may not exist yet: fall back to the old query.
+      if (!isMissingColumnError(err)) throw err;
+      rows = await query<SubmissionDisplayRow>(select(false), params);
+    }
     const byId = new Map(rows.recordset.map((r) => [r.id, r]));
     return pins
       .filter((p) => byId.has(p.submissionId))

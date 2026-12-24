@@ -15,7 +15,7 @@ import {
 import { useSchools, useWindows, type WindowInfo } from "../api/hooks.js";
 import { useAuth, isApiError } from "../app/AuthContext.js";
 import { FormAlert } from "./AuthLayout.js";
-import { VerifiedBadge, formatDateTime } from "./SubmissionBadges.js";
+import { TestPill, VerifiedBadge, formatDateTime } from "./SubmissionBadges.js";
 import { ShareSubmissionModal } from "./ShareSubmissionModal.js";
 import { SubmissionAttachmentsPanel } from "./SubmissionAttachmentsPanel.js";
 import { ConfirmDialog } from "./ConfirmDialog.js";
@@ -269,6 +269,7 @@ export function SubmissionDrawer({ submissionId, onClose, onSaved }: Props) {
                 <span className="wcpss-mono" style={{ fontSize: 12, color: "var(--wcpss-muted)" }}>
                   {submission.publicId}
                 </span>
+                <TestPill submission={submission} />
               </>
             )}
             {submission && (

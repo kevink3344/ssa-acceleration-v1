@@ -45,6 +45,7 @@ export interface Submission {
   reviewedAt: string | null;
   reviewedByUserId: number | null;
   reviewedByName: string | null;
+  recordMode: "production" | "test";
   deletedAt: string | null;
   deletedByUserId: number | null;
   deletedByName: string | null;
@@ -117,6 +118,8 @@ export interface SubmissionFilters {
   flagged?: boolean | "needs-review";
   reviewed?: boolean;
   duplicates?: boolean;
+  /** SSA admins: "exclude" hides test records (staff never receive them). */
+  testRecords?: "exclude";
   sort?: "received" | "student" | "school";
   dir?: "asc" | "desc";
   page?: number;
@@ -497,6 +500,8 @@ export interface ManualSubmissionInput {
   email: string;
   requestArea: "Math" | "ELA";
   homeroomTeacher?: string;
+  /** SSA administrators only: mark this record as a test record (hidden from staff). */
+  testRecord?: boolean;
 }
 
 export function useCreateSubmission() {

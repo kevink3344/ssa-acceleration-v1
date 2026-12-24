@@ -2071,6 +2071,13 @@ html:has(.drawer) {
   opacity: 0.85;
 }
 
+.test-pill {
+  margin-left: 6px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 /* Drawer footer: Reviewed / Not Reviewed toggle, with who/when underneath. */
 .drawer__review {
   display: flex;
