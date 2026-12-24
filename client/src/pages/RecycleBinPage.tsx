@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, RotateCcw, Search, Trash2 } from "lucide-react";
-import { isApiError } from "../app/AuthContext.js";
+import { isApiError, useAuth } from "../app/AuthContext.js";
 import { useSchools } from "../api/hooks.js";
 import {
   usePermanentDeleteSubmission,
@@ -12,7 +12,7 @@ import {
 } from "../api/submissions.js";
 import { FormAlert } from "../components/AuthLayout.js";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
-import { formatDateTime } from "../components/SubmissionBadges.js";
+import { formatDateTime, TestPill } from "../components/SubmissionBadges.js";
 
 /**
  * Recycle Bin (SSA staff and admins only): deleted submissions, newest
@@ -20,6 +20,7 @@ import { formatDateTime } from "../components/SubmissionBadges.js";
  * deleted (irreversible, behind a second confirmation).
  */
 export function RecycleBinPage() {
+  const { isAdmin } = useAuth();
   const years = useSubmissionYears();
   const schools = useSchools();
   const [schoolYear, setSchoolYear] = useState("");
@@ -190,7 +191,10 @@ export function RecycleBinPage() {
                   <span className="wcpss-cell-title">
                     {s.studentLastName}, {s.studentFirstName}
                   </span>
-                  <span className="wcpss-cell-sub">{s.publicId}</span>
+                  <span className="wcpss-cell-sub">
+                    {s.publicId}
+                    {isAdmin && <TestPill submission={s} />}
+                  </span>
                 </td>
                 <td className="wcpss-mono" data-label="Student ID">
                   {s.studentId}
